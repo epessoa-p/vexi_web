@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\SubscriptionBlockedController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\CajaController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\Admin\SpeciesController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\AppointmentController;
 use App\Http\Controllers\Admin\WaitingRoomController;
+use App\Http\Controllers\Admin\CommissionController;
 use App\Http\Controllers\Admin\ConsultationController;
 use App\Http\Controllers\ProfessionalProfileController;
 use App\Http\Controllers\Admin\VaccineController;
@@ -33,7 +35,9 @@ use App\Http\Controllers\Admin\SaleController;
 use App\Http\Controllers\Admin\CashController;
 use App\Http\Controllers\Admin\ReceivableController;
 use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\ExpenseCategoryController;
 use App\Http\Controllers\Admin\ExpenseController;
+use App\Http\Controllers\Admin\FinanceAccountController;
 use App\Http\Controllers\Admin\SalesSettingsController;
 use App\Http\Controllers\Admin\SupplierController;
 use App\Http\Controllers\Admin\PurchaseController;
@@ -76,6 +80,14 @@ Route::middleware('auth')->group(function () {
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+    // Campana de notificaciones (§14.4): cada quien ve solo lo suyo de la veterinaria activa.
+    Route::prefix('notificaciones')->name('notifications.')->group(function () {
+        Route::get('/', [NotificationController::class, 'index'])->name('index');
+        Route::get('/panel', [NotificationController::class, 'panel'])->name('panel');
+        Route::post('/leer-todas', [NotificationController::class, 'readAll'])->name('read-all');
+        Route::post('/{notification}/abrir', [NotificationController::class, 'open'])->name('open');
+    });
+
     // Perfil profesional propio: matrícula, especialidad y firma para las recetas.
     Route::get('/mi-perfil-profesional', [ProfessionalProfileController::class, 'edit'])->name('profile.professional');
     Route::put('/mi-perfil-profesional', [ProfessionalProfileController::class, 'update'])->name('profile.professional.update');
@@ -86,6 +98,9 @@ Route::middleware('auth')->group(function () {
     |----------------------------------------------------------------------
     */
     Route::middleware('check-role:super_admin')->group(function () {
+
+        // Elegir en qué veterinaria trabajar (desde Modo Global).
+        Route::get('/elegir-veterinaria', [CompanyController::class, 'choose'])->name('companies.choose');
 
         // Empresas
         Route::prefix('admin/companies')->name('companies.')->group(function () {
@@ -130,8 +145,8 @@ Route::middleware('auth')->group(function () {
     |----------------------------------------------------------------------
     */
 
-    // Usuarios
-    Route::prefix('admin/users')->name('users.')->group(function () {
+    // Usuarios: solo el operador. Las veterinarias crean los usuarios desde Personal.
+    Route::middleware('check-role:super_admin')->prefix('admin/users')->name('users.')->group(function () {
         Route::get('/', [UserController::class, 'index'])->middleware('check-permission:users.view')->name('index');
         Route::get('/create', [UserController::class, 'create'])->middleware('check-permission:users.create')->name('create');
         Route::post('/', [UserController::class, 'store'])->middleware('check-permission:users.create')->name('store');
@@ -290,6 +305,7 @@ Route::middleware('auth')->group(function () {
             Route::delete('/{consultation}', [ConsultationController::class, 'destroy'])->middleware('check-permission:consultations.delete')->name('destroy');
             Route::post('/{consultation}/seguimientos', [ConsultationController::class, 'storeFollowup'])->middleware('check-permission:consultations.edit')->name('followups.store');
             Route::get('/{consultation}/receta', [ConsultationController::class, 'prescription'])->middleware('check-permission:consultations.view')->name('prescription');
+            Route::get('/{consultation}/receta.pdf', [ConsultationController::class, 'prescriptionPdf'])->middleware('check-permission:consultations.view')->name('prescription.pdf');
             Route::post('/{consultation}/receta/{item}/dispensar', [ConsultationController::class, 'dispense'])
                 ->middleware(['plan:inventario', 'check-permission:inventory.create,consultations.edit'])->name('dispense');
         });
@@ -326,21 +342,57 @@ Route::middleware('auth')->group(function () {
                 Route::post('/turnos/{session}/movimientos', [CashController::class, 'movement'])->middleware('check-permission:cash.create')->name('movement');
                 Route::post('/turnos/{session}/cerrar', [CashController::class, 'close'])->middleware('check-permission:cash.create')->name('close');
             });
+        });
 
-            Route::prefix('gastos')->name('expenses.')->group(function () {
+        // Finanzas (§9.6): gastos con caja o finanzas; las cuentas de la tesorería, solo con finanzas.
+        Route::middleware('plan:caja,finanzas')->group(function () {
+            Route::prefix('finanzas/gastos')->name('expenses.')->group(function () {
                 Route::get('/', [ExpenseController::class, 'index'])->middleware('check-permission:expenses.view')->name('index');
-                Route::get('/create', [ExpenseController::class, 'create'])->middleware('check-permission:expenses.create')->name('create');
+                Route::get('/nuevo', [ExpenseController::class, 'create'])->middleware('check-permission:expenses.create')->name('create');
                 Route::post('/', [ExpenseController::class, 'store'])->middleware('check-permission:expenses.create')->name('store');
-                Route::get('/{expense}/edit', [ExpenseController::class, 'edit'])->middleware('check-permission:expenses.edit')->name('edit');
-                Route::put('/{expense}', [ExpenseController::class, 'update'])->middleware('check-permission:expenses.edit')->name('update');
-                Route::delete('/{expense}', [ExpenseController::class, 'destroy'])->middleware('check-permission:expenses.delete')->name('destroy');
+                Route::get('/{expense}', [ExpenseController::class, 'show'])->middleware('check-permission:expenses.view')->name('show');
+                // Un gasto no se edita: se anula (el dinero vuelve a donde salió) y se registra de nuevo.
+                Route::post('/{expense}/anular', [ExpenseController::class, 'cancel'])->middleware('check-permission:expenses.delete')->name('cancel');
             });
 
-            Route::prefix('configuracion/categorias-gastos')->name('expense-categories.')->group(function () {
-                Route::get('/', [SalesSettingsController::class, 'expenseCategories'])->middleware('check-permission:expenses.view')->name('index');
-                Route::post('/', [SalesSettingsController::class, 'storeExpenseCategory'])->middleware('check-permission:expenses.edit')->name('store');
-                Route::put('/{category}', [SalesSettingsController::class, 'updateExpenseCategory'])->middleware('check-permission:expenses.edit')->name('update');
+            Route::prefix('finanzas/categorias-de-gasto')->name('expense-categories.')->group(function () {
+                Route::get('/', [ExpenseCategoryController::class, 'index'])->middleware('check-permission:expenses.view')->name('index');
+                Route::post('/', [ExpenseCategoryController::class, 'store'])->middleware('check-permission:expenses.edit')->name('store');
+                Route::put('/{category}', [ExpenseCategoryController::class, 'update'])->middleware('check-permission:expenses.edit')->name('update');
+                Route::delete('/{category}', [ExpenseCategoryController::class, 'destroy'])->middleware('check-permission:expenses.edit')->name('destroy');
             });
+        });
+
+        // Comisiones del personal (módulo 'comisiones'); se pagan como un gasto de Finanzas.
+        Route::middleware('plan:comisiones')->group(function () {
+            Route::prefix('finanzas/comisiones')->name('commissions.')->group(function () {
+                Route::get('/', [CommissionController::class, 'index'])->middleware('check-permission:commissions.view')->name('index');
+                Route::get('/profesional/{user}', [CommissionController::class, 'professional'])->middleware('check-permission:commissions.view')->name('professional');
+                Route::post('/profesional/{user}/liquidar', [CommissionController::class, 'settle'])->middleware('check-permission:commissions.create')->name('settle');
+                Route::get('/liquidaciones/{settlement}', [CommissionController::class, 'settlement'])->middleware('check-permission:commissions.view')->name('settlement');
+                Route::post('/liquidaciones/{settlement}/anular', [CommissionController::class, 'cancelSettlement'])->middleware('check-permission:commissions.edit')->name('settlement.cancel');
+            });
+
+            Route::prefix('finanzas/comisiones/reglas')->name('commission-rules.')->group(function () {
+                Route::get('/', [CommissionController::class, 'rules'])->middleware('check-permission:commission_rules.view')->name('index');
+                Route::post('/', [CommissionController::class, 'storeRule'])->middleware('check-permission:commission_rules.create')->name('store');
+                Route::put('/{rule}', [CommissionController::class, 'updateRule'])->middleware('check-permission:commission_rules.edit')->name('update');
+                Route::delete('/{rule}', [CommissionController::class, 'destroyRule'])->middleware('check-permission:commission_rules.delete')->name('destroy');
+            });
+
+            // Cada profesional ve solo lo suyo: no necesita permisos sobre las comisiones de los demás.
+            Route::get('/mis-comisiones', [CommissionController::class, 'mine'])->name('my-commissions');
+        });
+
+        Route::middleware('plan:finanzas')->prefix('finanzas/cuentas')->name('finance-accounts.')->group(function () {
+            Route::get('/', [FinanceAccountController::class, 'index'])->middleware('check-permission:accounts.view')->name('index');
+            Route::post('/', [FinanceAccountController::class, 'store'])->middleware('check-permission:accounts.create')->name('store');
+            Route::get('/{account}', [FinanceAccountController::class, 'show'])->middleware('check-permission:accounts.view')->name('show');
+            Route::put('/{account}', [FinanceAccountController::class, 'update'])->middleware('check-permission:accounts.edit')->name('update');
+            Route::delete('/{account}', [FinanceAccountController::class, 'destroy'])->middleware('check-permission:accounts.delete')->name('destroy');
+            Route::post('/{account}/movimientos', [FinanceAccountController::class, 'move'])->middleware('check-permission:account_movements.create')->name('move');
+            Route::post('/{account}/transferir', [FinanceAccountController::class, 'transfer'])->middleware('check-permission:account_movements.create')->name('transfer');
+            Route::post('/movimientos/{movement}/anular', [FinanceAccountController::class, 'cancelMovement'])->middleware('check-permission:account_movements.delete')->name('movements.cancel');
         });
 
         // Laboratorio y estudios: gobernados por el módulo 'laboratorio' del plan.
@@ -352,6 +404,7 @@ Route::middleware('auth')->group(function () {
                 Route::get('/mascotas/{pet}/consultas', [LabRequestController::class, 'petConsultations'])->middleware('check-permission:lab_requests.create')->name('pet-consultations');
                 Route::get('/{labRequest}', [LabRequestController::class, 'show'])->middleware('check-permission:lab_requests.view')->name('show');
                 Route::get('/{labRequest}/informe', [LabRequestController::class, 'report'])->middleware('check-permission:lab_requests.view')->name('report');
+                Route::get('/{labRequest}/informe.pdf', [LabRequestController::class, 'reportPdf'])->middleware('check-permission:lab_requests.view')->name('report.pdf');
                 Route::put('/{labRequest}/resultados', [LabRequestController::class, 'saveResults'])->middleware('check-permission:lab_results.edit')->name('results.save');
                 Route::post('/{labRequest}/estado/{action}', [LabRequestController::class, 'transition'])->middleware('check-permission:lab_requests.edit')->name('transition');
                 Route::post('/{labRequest}/adjuntos', [LabRequestController::class, 'storeAttachment'])->middleware('check-permission:lab_results.edit')->name('attachments.store');
@@ -398,8 +451,8 @@ Route::middleware('auth')->group(function () {
             });
         });
 
-        // Compras y proveedores: gobernados por el módulo 'compras' del plan.
-        Route::middleware('plan:compras')->group(function () {
+        // Proveedores: los usan Compras y los pagos a proveedores de Finanzas.
+        Route::middleware('plan:compras,finanzas')->group(function () {
             Route::prefix('proveedores')->name('suppliers.')->group(function () {
                 Route::get('/', [SupplierController::class, 'index'])->middleware('check-permission:suppliers.view')->name('index');
                 Route::get('/create', [SupplierController::class, 'create'])->middleware('check-permission:suppliers.create')->name('create');
@@ -409,7 +462,10 @@ Route::middleware('auth')->group(function () {
                 Route::put('/{supplier}', [SupplierController::class, 'update'])->middleware('check-permission:suppliers.edit')->name('update');
                 Route::delete('/{supplier}', [SupplierController::class, 'destroy'])->middleware('check-permission:suppliers.delete')->name('destroy');
             });
+        });
 
+        // Compras: gobernadas por el módulo 'compras' del plan.
+        Route::middleware('plan:compras')->group(function () {
             Route::prefix('compras')->name('purchases.')->group(function () {
                 Route::get('/', [PurchaseController::class, 'index'])->middleware('check-permission:purchases.view')->name('index');
                 Route::get('/nueva', [PurchaseController::class, 'create'])->middleware('check-permission:purchases.create')->name('create');
@@ -459,6 +515,7 @@ Route::middleware('auth')->group(function () {
         Route::middleware('plan:vacunas')->group(function () {
             Route::get('/vacunacion', [HealthScheduleController::class, 'index'])->middleware('check-permission:vaccinations.view')->name('health.index');
             Route::get('/mascotas/{pet}/carnet', [HealthScheduleController::class, 'card'])->middleware('check-permission:vaccinations.view')->name('health.card');
+            Route::get('/mascotas/{pet}/carnet.pdf', [HealthScheduleController::class, 'cardPdf'])->middleware('check-permission:vaccinations.view')->name('health.card.pdf');
 
             Route::prefix('vacunacion/vacunas')->name('vaccinations.')->group(function () {
                 Route::get('/create', [VaccinationController::class, 'create'])->middleware('check-permission:vaccinations.create')->name('create');

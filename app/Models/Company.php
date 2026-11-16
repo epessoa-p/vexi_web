@@ -167,4 +167,40 @@ class Company extends Model
     {
         return $this->subscription?->allowsRead() ?? false;
     }
+    // ---- Logo: el de la veterinaria o, si no subió uno, el de Vexi ----
+
+    /** Logo de Vexi (recursos/logo.webp recortado en public/images/brand). */
+    public const DEFAULT_LOGO = 'images/brand/vexi-logo.png';
+
+    /** Solo el dibujo, sin el texto: para espacios chicos (menú, ícono). */
+    public const DEFAULT_MARK = 'images/brand/vexi-mark.png';
+
+    public function hasOwnLogo(): bool
+    {
+        return (bool) $this->logo && \Illuminate\Support\Facades\Storage::disk('public')->exists($this->logo);
+    }
+
+    /** URL del logo a mostrar: el propio o el de Vexi. */
+    public function getLogoUrlAttribute(): string
+    {
+        return $this->hasOwnLogo() ? asset('storage/' . $this->logo) : asset(self::DEFAULT_LOGO);
+    }
+
+    /** El logo incrustado para los PDF (Dompdf no descarga por URL). */
+    public function logoDataUri(): string
+    {
+        return $this->hasOwnLogo()
+            ? self::dataUri(\Illuminate\Support\Facades\Storage::disk('public')->path($this->logo))
+            : self::defaultLogoDataUri();
+    }
+
+    public static function defaultLogoDataUri(): string
+    {
+        return self::dataUri(public_path(self::DEFAULT_LOGO));
+    }
+
+    private static function dataUri(string $file): string
+    {
+        return 'data:' . (mime_content_type($file) ?: 'image/png') . ';base64,' . base64_encode((string) file_get_contents($file));
+    }
 }

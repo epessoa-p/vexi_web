@@ -7,7 +7,9 @@ use App\Models\Deworming;
 use App\Models\Pet;
 use App\Models\Vaccination;
 use App\Support\Tenancy;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * Calendario sanitario (§5.3): vacunas y desparasitaciones atrasadas,
@@ -51,6 +53,16 @@ class HealthScheduleController extends Controller
             'pet' => $pet,
             'company' => app(Tenancy::class)->company(),
         ]);
+    }
+
+    /** El carnet en PDF, para descargarlo o compartirlo por WhatsApp desde la app. */
+    public function cardPdf(Pet $pet)
+    {
+        $pet->load(['client', 'species', 'breed', 'vaccinations.vaccine', 'vaccinations.veterinarian', 'dewormings.veterinarian']);
+
+        return Pdf::loadView('admin.health.card-pdf', ['pet' => $pet, 'company' => app(Tenancy::class)->company()])
+            ->setPaper('a4')->setOption('isFontSubsettingEnabled', true)
+            ->download('Carnet-' . Str::slug($pet->name) . '-' . $pet->id . '.pdf');
     }
 
     /**

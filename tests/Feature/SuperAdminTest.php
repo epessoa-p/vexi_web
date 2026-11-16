@@ -131,4 +131,59 @@ class SuperAdminTest extends TestCase
 
         $this->assertSame(5, $company->refresh()->effectiveLimit('branches'));
     }
+
+    public function test_en_modo_global_ve_el_menu_completo(): void
+    {
+        $this->companyWithPlan();
+        $superAdmin = User::factory()->superAdmin()->create();
+
+        $page = $this->actingAs($superAdmin)->get(route('dashboard'))->assertOk();
+
+        foreach (['appointments.index', 'consultations.index', 'hospitalizations.index', 'lab.index', 'clients.index',
+            'pos.create', 'cash.index', 'products.index', 'purchases.index', 'reports.index', 'services.index', 'companies.index'] as $route) {
+            $page->assertSee(route($route), false);
+        }
+        $page->assertSee('Cambiar veterinaria')->assertSee(route('companies.choose'), false);
+    }
+
+    public function test_al_abrir_un_modulo_elige_veterinaria_y_vuelve_a_el(): void
+    {
+        $company = $this->companyWithPlan();
+        $company->update(['name' => 'Veterinaria Norte']);
+        $superAdmin = User::factory()->superAdmin()->create();
+
+        $this->actingAs($superAdmin)->get(route('consultations.index'))
+            ->assertRedirect(route('companies.choose', ['next' => '/consultas']));
+
+        $this->actingAs($superAdmin)->get(route('companies.choose', ['next' => '/consultas']))->assertOk()
+            ->assertSee('Veterinaria Norte')->assertSee('las consultas')->assertSee('value="/consultas"', false);
+
+        $this->actingAs($superAdmin)->post(route('set-company', $company->id), ['redirect' => '/consultas'])
+            ->assertRedirect('/consultas');
+        $this->assertSame($company->id, session('current_company_id'));
+        $this->actingAs($superAdmin)->get(route('consultations.index'))->assertOk();
+    }
+
+    public function test_entrar_nunca_redirige_fuera_de_la_aplicacion(): void
+    {
+        $company = $this->companyWithPlan();
+        $superAdmin = User::factory()->superAdmin()->create();
+
+        foreach (['//malo.com', 'https://malo.com', '/\\malo.com', 'consultas', "/x\r\nLocation: http://malo.com"] as $redirect) {
+            $this->actingAs($superAdmin)->post(route('set-company', $company->id), ['redirect' => $redirect])
+                ->assertRedirect(route('dashboard'));
+        }
+
+        // Tampoco se ofrece en la pantalla de elegir.
+        $this->actingAs($superAdmin)->get(route('companies.choose', ['next' => '//malo.com']))->assertOk()->assertDontSee('malo.com');
+    }
+
+    public function test_quien_no_es_superadmin_no_usa_el_selector(): void
+    {
+        $company = $this->companyWithPlan();
+        $user = $this->userInCompany($company, ['consultations.view']);
+
+        $this->actingInCompany($user, $company)->get(route('companies.choose'))->assertForbidden();
+        $this->actingInCompany($user, $company)->get(route('dashboard'))->assertOk()->assertDontSee('Cambiar veterinaria');
+    }
 }

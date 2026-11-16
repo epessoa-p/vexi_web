@@ -70,6 +70,7 @@ class Sales
                 'client_id' => $data['client_id'] ?? null,
                 'pet_id' => $data['pet_id'] ?? null,
                 'user_id' => auth()->id(),
+                'professional_id' => $data['professional_id'] ?? null,
                 'status' => 'completed',
                 'subtotal' => $subtotal,
                 'discount' => $discount,
@@ -89,6 +90,8 @@ class Sales
                     'consultation_id' => $line['consultation_id'] ?? null,
                     'lab_request_id' => $line['lab_request_id'] ?? null,
                     'hospitalization_id' => $line['hospitalization_id'] ?? null,
+                    // Quien atendió: la línea, lo atendido que se cobra o el profesional de la venta.
+                    'professional_id' => Commissions::professionalForLine($line, $data['professional_id'] ?? null),
                     'description' => $line['description'],
                     'quantity' => $line['quantity'],
                     'unit_price' => $line['unit_price'],
@@ -111,6 +114,9 @@ class Sales
             foreach ($payments as $payment) {
                 self::registerPayment($sale, $payment['method'], $payment['amount'], $payment['reference'] ?? null, $session, 'sale');
             }
+
+            // Comisiones: al cobrar, con la regla vigente hoy (si el plan las incluye).
+            Commissions::accrue($sale);
 
             return $sale;
         });
@@ -187,6 +193,7 @@ class Sales
                 'user_id' => auth()->id(),
             ]);
 
+            $returnedNow = [];
             foreach ($rows as $row) {
                 $item = $row['item'];
                 $return->items()->create([
@@ -196,6 +203,7 @@ class Sales
                     'amount' => round($row['quantity'] * $item->netUnitPrice() * $factor, 2),
                 ]);
                 $item->increment('returned_quantity', $row['quantity']);
+                $returnedNow[$item->id] = $row['quantity'];
 
                 if ($item->affects_stock && $item->product) {
                     Stock::restoreFrom($sale, $item->product, $row['quantity'], "Devolución de la venta {$sale->code}");
@@ -211,6 +219,9 @@ class Sales
                 'refunded' => round((float) $sale->refunded + $refund, 2),
             ]);
 
+            // Comisión de lo devuelto: ajuste negativo proporcional.
+            Commissions::onReturn($sale, $returnedNow);
+
             return $return;
         });
     }
@@ -220,9 +231,10 @@ class Sales
      * cobrado y lo atendido (consultas, estudios, internaciones) queda otra vez
      * pendiente de cobro.
      */
-    public static function cancel(Sale $sale, string $reason, ?PaymentMethod $refundMethod, ?CashSession $session): void
+    /** @return int comisiones ya liquidadas que quedaron con un ajuste negativo */
+    public static function cancel(Sale $sale, string $reason, ?PaymentMethod $refundMethod, ?CashSession $session): int
     {
-        DB::transaction(function () use ($sale, $reason, $refundMethod, $session) {
+        return DB::transaction(function () use ($sale, $reason, $refundMethod, $session) {
             $sale = Sale::lockForUpdate()->with('items.product')->findOrFail($sale->id);
 
             if ($sale->isCancelled()) {
@@ -255,6 +267,8 @@ class Sales
                 'cancelled_by' => auth()->id(),
                 'cancel_reason' => $reason,
             ]);
+
+            return Commissions::onCancel($sale, $reason);
         });
     }
 

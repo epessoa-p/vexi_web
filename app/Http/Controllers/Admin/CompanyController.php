@@ -11,6 +11,33 @@ use Illuminate\Support\Facades\DB;
 
 class CompanyController extends Controller
 {
+    /** En qué veterinaria trabajar: se llega desde Modo Global al abrir un módulo clínico. */
+    public function choose()
+    {
+        $next = \App\Http\Controllers\Auth\LoginController::internalPath(request('next'));
+
+        return view('admin.companies.choose', [
+            'companies' => Company::with('subscription.plan')->where('active', true)->orderBy('name')->get(),
+            'next' => $next,
+            'nextLabel' => $next ? self::moduleLabel($next) : null,
+        ]);
+    }
+
+    /** Nombre legible del módulo al que se iba, para decírselo al usuario. */
+    protected static function moduleLabel(string $path): string
+    {
+        $first = explode('/', trim((string) parse_url($path, PHP_URL_PATH), '/'))[0] ?? '';
+
+        return [
+            'agenda' => 'la agenda', 'sala-de-espera' => 'la sala de espera', 'consultas' => 'las consultas',
+            'hospitalizacion' => 'hospitalización', 'laboratorio' => 'laboratorio', 'vacunacion' => 'vacunación',
+            'clientes' => 'clientes', 'mascotas' => 'mascotas', 'ventas' => 'ventas', 'caja' => 'la caja',
+            'gastos' => 'gastos', 'inventario' => 'inventario', 'compras' => 'compras', 'proveedores' => 'proveedores',
+            'reportes' => 'reportes', 'cuentas-por-cobrar' => 'cuentas por cobrar', 'cuentas-por-pagar' => 'cuentas por pagar',
+            'configuracion' => 'la configuración',
+        ][$first] ?? 'esa pantalla';
+    }
+
     public function index()
     {
         $companies = Company::with('subscription.plan')->paginate(15);

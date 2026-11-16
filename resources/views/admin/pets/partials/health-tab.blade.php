@@ -6,7 +6,10 @@
             <a href="{{ route('vaccinations.create', ['pet_id' => $pet->id]) }}" class="btn btn-sm btn-success"><i class="bi bi-plus-lg"></i> Aplicar vacuna</a>
             <a href="{{ route('dewormings.create', ['pet_id' => $pet->id]) }}" class="btn btn-sm btn-outline-success"><i class="bi bi-plus-lg"></i> Desparasitar</a>
         @endif
-        <a href="{{ route('health.card', $pet) }}" target="_blank" class="btn btn-sm btn-outline-secondary ms-auto"><i class="bi bi-printer"></i> Carnet sanitario</a>
+        <div class="btn-group btn-group-sm ms-auto">
+            <a href="{{ route('health.card', $pet) }}" target="_blank" class="btn btn-outline-secondary"><i class="bi bi-printer"></i> Carnet sanitario</a>
+            <a href="{{ route('health.card.pdf', $pet) }}" class="btn btn-outline-secondary" title="Descargar PDF"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+        </div>
     </div>
 
     @if($pendingHealth->isNotEmpty())

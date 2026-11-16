@@ -179,7 +179,7 @@ class ClientPetTest extends TestCase
     {
         $superAdmin = User::factory()->superAdmin()->create();
 
-        $this->actingAs($superAdmin)->get(route('clients.index'))->assertRedirect(route('companies.index'));
+        $this->actingAs($superAdmin)->get(route('clients.index'))->assertRedirect(route('companies.choose', ['next' => '/clientes']));
     }
 
     public function test_el_catalogo_base_es_idempotente_y_respeta_lo_editado(): void

@@ -21,8 +21,8 @@ class RequireTenant
         }
 
         if (auth()->user()?->is_super_admin) {
-            return redirect()->route('companies.index')
-                ->with('error', 'Entra como una veterinaria para gestionar sus datos.');
+            // Una lectura se retoma tras elegir; un envío no (habría que repetirlo).
+            return redirect()->route('companies.choose', $request->isMethod('GET') ? ['next' => $request->getRequestUri()] : []);
         }
 
         return redirect()->route('select-company')

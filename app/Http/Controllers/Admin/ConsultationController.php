@@ -14,8 +14,10 @@ use App\Models\Product;
 use App\Support\Stock;
 use App\Support\Staff;
 use App\Support\Tenancy;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -27,13 +29,16 @@ class ConsultationController extends Controller
 {
     public function index()
     {
+        $reviewDue = request('review') === 'due';
+
         $consultations = Consultation::with(['pet.species', 'client', 'veterinarian', 'diagnoses'])
+            ->when($reviewDue, fn ($q) => $q->reviewDue()->reorder()->orderBy('next_review_at'))
             ->when(request('status'), fn ($q, $status) => $q->where('status', $status))
             ->when(request('veterinarian_id'), fn ($q, $id) => $q->where('veterinarian_id', $id))
             ->when(request('from'), fn ($q, $from) => $q->where('started_at', '>=', Carbon::parse($from)->startOfDay()))
             ->when(request('to'), fn ($q, $to) => $q->where('started_at', '<=', Carbon::parse($to)->endOfDay()))
             ->when(request('q'), fn ($q, $term) => $q->whereHas('pet', fn ($p) => $p->search($term)))
-            ->latest('started_at')
+            ->when(! $reviewDue, fn ($q) => $q->latest('started_at'))
             ->paginate(20)
             ->withQueryString();
 
@@ -52,6 +57,7 @@ class ConsultationController extends Controller
             'consultations' => $consultations,
             'pending' => $pending,
             'professionals' => Staff::professionals($company),
+            'reviewDue' => $reviewDue,
         ]);
     }
 
@@ -68,6 +74,12 @@ class ConsultationController extends Controller
 
     /** Abre una consulta sin cita previa y lleva al formulario clínico. */
     public function store()
+    {
+        return redirect()->route('consultations.edit', $this->openWithoutAppointment());
+    }
+
+    /** Valida el request y crea la consulta (compartido con la API). */
+    protected function openWithoutAppointment(): Consultation
     {
         $companyId = app(Tenancy::class)->id();
 
@@ -86,28 +98,37 @@ class ConsultationController extends Controller
 
         $this->ensureProfessional($validated['veterinarian_id'] ?? null, 'veterinarian_id');
 
-        $consultation = Consultation::create($validated + [
+        return Consultation::create($validated + [
             'veterinarian_id' => $validated['veterinarian_id'] ?? auth()->id(),
             'status' => 'in_progress',
             'started_at' => now(),
             'created_by' => auth()->id(),
         ]);
-
-        return redirect()->route('consultations.edit', $consultation);
     }
 
     /** "Iniciar consulta" desde una cita o la sala de espera. */
     public function startFromAppointment(Appointment $appointment)
     {
+        $consultation = $this->openFromAppointment($appointment);
+
+        return redirect()->route($consultation->isOpen() ? 'consultations.edit' : 'consultations.show', $consultation);
+    }
+
+    /**
+     * La consulta de la cita: la existente, o una nueva que pone la cita «en
+     * atención». Compartido con la API.
+     */
+    protected function openFromAppointment(Appointment $appointment): Consultation
+    {
         if ($existing = $appointment->consultation) {
-            return redirect()->route($existing->isOpen() ? 'consultations.edit' : 'consultations.show', $existing);
+            return $existing;
         }
 
         if (! in_array($appointment->status, ['pending', 'confirmed', 'waiting', 'in_progress'], true)) {
-            return back()->withErrors(['error' => "No se puede iniciar una consulta de una cita {$appointment->status_label}."]);
+            throw ValidationException::withMessages(['error' => "No se puede iniciar una consulta de una cita {$appointment->status_label}."]);
         }
 
-        $consultation = DB::transaction(function () use ($appointment) {
+        return DB::transaction(function () use ($appointment) {
             if ($appointment->status !== 'in_progress') {
                 $appointment->veterinarian_id ??= auth()->id();
                 $appointment->transition('start');
@@ -125,8 +146,6 @@ class ConsultationController extends Controller
                 'created_by' => auth()->id(),
             ]);
         });
-
-        return redirect()->route('consultations.edit', $consultation);
     }
 
     public function show(Consultation $consultation)
@@ -289,18 +308,54 @@ class ConsultationController extends Controller
         ]);
     }
 
+    /** La misma receta en PDF (A5), para descargar o enviar al propietario. */
+    public function prescriptionPdf(Consultation $consultation)
+    {
+        return $this->renderPrescriptionPdf($consultation)->download($this->prescriptionFileName($consultation));
+    }
+
+    protected function renderPrescriptionPdf(Consultation $consultation): \Barryvdh\DomPDF\PDF
+    {
+        $consultation->load(['pet.species', 'pet.breed', 'client', 'veterinarian', 'prescriptionItems', 'diagnoses']);
+
+        return Pdf::loadView('admin.consultations.prescription-pdf', [
+            'consultation' => $consultation,
+            'company' => app(Tenancy::class)->company(),
+        ])->setPaper('a5')->setOption('isFontSubsettingEnabled', true);
+    }
+
+    /** «Receta-R-000321-Nube.pdf» */
+    protected function prescriptionFileName(Consultation $consultation): string
+    {
+        return 'Receta-' . $consultation->prescription_number . '-' . Str::slug($consultation->pet?->name ?? 'paciente') . '.pdf';
+    }
+
     /** Entrega al propietario un medicamento de la receta y lo descuenta del stock. */
     public function dispense(Consultation $consultation, PrescriptionItem $item)
+    {
+        if ($error = $this->dispenseItem($consultation, $item)) {
+            return back()->withErrors(['error' => $error]);
+        }
+
+        return back()->with('success', "Dispensado: {$item->medication}.");
+    }
+
+    /**
+     * Descuenta del stock la cantidad entregada (web y API). Devuelve el
+     * motivo si no se puede dispensar; la falta de stock llega como error
+     * de validación en `quantity`.
+     */
+    protected function dispenseItem(Consultation $consultation, PrescriptionItem $item): ?string
     {
         abort_unless($item->consultation_id === $consultation->id, 404);
 
         // Mientras la consulta está abierta la receta se reescribe al guardar.
         if ($consultation->isOpen()) {
-            return back()->withErrors(['error' => 'Finaliza la consulta antes de dispensar la receta.']);
+            return 'Finaliza la consulta antes de dispensar la receta.';
         }
 
         if (! $item->product_id || $item->dispensed_at) {
-            return back()->withErrors(['error' => 'Este medicamento no está vinculado al inventario o ya fue dispensado.']);
+            return 'Este medicamento no está vinculado al inventario o ya fue dispensado.';
         }
 
         $quantity = (float) request()->validate([
@@ -315,7 +370,7 @@ class ConsultationController extends Controller
 
         $item->update(['dispensed_quantity' => $quantity, 'dispensed_at' => now()]);
 
-        return back()->with('success', "Dispensado: {$item->medication}.");
+        return null;
     }
 
     public function destroy(Consultation $consultation)

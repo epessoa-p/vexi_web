@@ -1,0 +1,10 @@
+{
+    "The given data was invalid.": "Revisa los datos ingresados.",
+    "(and :count more error)": "(y :count error más)",
+    "(and :count more errors)": "(y :count errores más)",
+    "Unauthenticated.": "Tu sesión venció. Vuelve a iniciar sesión.",
+    "This action is unauthorized.": "No tienes permiso para esta acción.",
+    "Too Many Attempts.": "Demasiados intentos. Espera un momento.",
+    "Not Found": "No encontrado",
+    "Server Error": "Error del servidor"
+}

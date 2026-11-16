@@ -1,7 +1,7 @@
 @php
     $l = $labRequest;
     $pet = $l->pet;
-    $logo = $company?->logo ? asset('storage/' . $company->logo) : null;
+    $logo = $company?->logo_url ?? asset(\App\Models\Company::DEFAULT_LOGO);
     $flags = ['low' => 'Bajo', 'high' => 'Alto'];
 @endphp
 <!DOCTYPE html>

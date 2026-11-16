@@ -76,13 +76,18 @@ class VaccinationController extends Controller
     {
         $petId = $vaccination->pet_id;
 
+        $this->deleteVaccination($vaccination);
+
+        return redirect()->route('pets.show', ['pet' => $petId, 'tab' => 'health'])->with('success', 'Registro de vacuna eliminado.');
+    }
+
+    /** La dosis vuelve al stock con un movimiento de anulación. */
+    protected function deleteVaccination(Vaccination $vaccination): void
+    {
         DB::transaction(function () use ($vaccination) {
-            // La dosis vuelve al stock con un movimiento de anulación.
             Stock::reverse($vaccination, 'Registro de vacuna eliminado');
             $vaccination->delete();
         });
-
-        return redirect()->route('pets.show', ['pet' => $petId, 'tab' => 'health'])->with('success', 'Registro de vacuna eliminado.');
     }
 
     /**
@@ -178,7 +183,9 @@ class VaccinationController extends Controller
         }
 
         // Sin fecha manual, la próxima dosis sale del protocolo (salvo que se pida no programarla).
-        if (empty($validated['next_due_at']) && ! request()->boolean('no_next_due')) {
+        if (request()->boolean('no_next_due')) {
+            $validated['next_due_at'] = null; // al editar, también borra la que tenía
+        } elseif (empty($validated['next_due_at'])) {
             $validated['next_due_at'] = $vaccine->nextDueDate(Carbon::parse($validated['applied_at']), (int) $validated['dose_number']);
         }
 

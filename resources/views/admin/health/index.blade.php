@@ -68,12 +68,7 @@
                                 $client = $pet?->client;
                                 $date = $tab === 'history' ? $item['applied'] : $item['due'];
                                 $diff = (int) $today->diffInDays($item['due'] ?? $today, false);
-                                $reminder = null;
-                                if ($tab !== 'history' && $client?->whatsapp_url) {
-                                    $text = sprintf('Hola %s, le recordamos que %s tiene pendiente: %s (%s). Agende su visita respondiendo este mensaje. %s',
-                                        $client->first_name, $pet->name, $item['title'], $item['due']->format('d/m/Y'), $tenantCompany?->name);
-                                    $reminder = $client->whatsapp_url . '?text=' . rawurlencode($text);
-                                }
+                                $reminder = $tab !== 'history' ? \App\Support\HealthReminder::whatsappUrl($item['record'], $tenantCompany?->name) : null;
                             @endphp
                             <tr>
                                 <td class="ps-3 text-nowrap">

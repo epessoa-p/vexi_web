@@ -12,7 +12,9 @@ use App\Models\Product;
 use App\Models\Service;
 use App\Support\Billables;
 use App\Support\Cash;
+use App\Support\Commissions;
 use App\Support\Sales;
+use App\Support\Staff;
 use App\Support\Tenancy;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -34,6 +36,8 @@ class PosController extends Controller
             'cashEnabled' => Cash::enabled(),
             'withInventory' => (bool) app(Tenancy::class)->company()?->planAllows('inventario'),
             'branches' => Branch::where('active', true)->orderBy('name')->get(),
+            // Comisiones: quién atendió cada línea.
+            'professionals' => Commissions::enabled() ? Staff::professionals(app(Tenancy::class)->company()) : collect(),
         ]);
     }
 
@@ -61,6 +65,9 @@ class PosController extends Controller
             'items.*.quantity' => 'required|numeric|min:0.01|max:99999',
             'items.*.unit_price' => 'required|numeric|min:0|max:9999999',
             'items.*.discount' => 'nullable|numeric|min:0|max:9999999',
+            // Quien atendió (comisiones): de la venta y, si cambia, de cada línea.
+            'professional_id' => ['nullable', 'integer'],
+            'items.*.professional_id' => ['nullable', 'integer'],
             'payments' => 'array',
             'payments.*.payment_method_id' => ['required', $exists('payment_methods')->where('active', true)],
             'payments.*.amount' => 'required|numeric|min:0|max:9999999',
@@ -69,6 +76,10 @@ class PosController extends Controller
             'items.required' => 'Agrega al menos un ítem a la venta.',
             'pet_id.exists' => 'La mascota no pertenece al cliente elegido.',
         ]);
+
+        // Solo profesionales de esta veterinaria; cualquier otro id se ignora.
+        $staff = Staff::professionals(app(Tenancy::class)->company())->pluck('id')->all();
+        $professional = fn ($id) => $id && in_array((int) $id, $staff, true) ? (int) $id : null;
 
         $session = Cash::sessionFor($validated['cash_session_id'] ?? null);
         $methods = PaymentMethod::whereIn('id', collect($validated['payments'] ?? [])->pluck('payment_method_id'))->get()->keyBy('id');
@@ -82,7 +93,8 @@ class PosController extends Controller
             'discount' => (float) ($validated['discount'] ?? 0),
             'due_date' => $validated['due_date'] ?? null,
             'notes' => $validated['notes'] ?? null,
-            'items' => collect($validated['items'])->map(fn (array $item) => $item + [
+            'professional_id' => $professional($validated['professional_id'] ?? null),
+            'items' => collect($validated['items'])->map(fn (array $item) => ['professional_id' => $professional($item['professional_id'] ?? null)] + $item + [
                 // El servidor decide qué descuenta stock: un producto de mostrador
                 // sí; uno que viene de una consulta o internación ya salió del inventario.
                 'affects_stock' => $item['type'] === 'product' && empty($item['consultation_id']) && empty($item['hospitalization_id']),

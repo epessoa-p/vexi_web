@@ -12,13 +12,23 @@ class PurchasePayment extends Model
     use BelongsToCompany;
 
     protected $fillable = [
-        'company_id', 'purchase_id', 'payment_method_id', 'cash_session_id', 'amount', 'reference', 'paid_at', 'user_id',
+        'company_id', 'purchase_id', 'payment_method_id', 'cash_session_id', 'finance_account_id', 'finance_movement_id', 'amount', 'reference', 'paid_at', 'user_id',
     ];
 
     protected $casts = [
         'amount' => 'decimal:2',
         'paid_at' => 'datetime',
     ];
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(FinanceAccount::class, 'finance_account_id')->withTrashed();
+    }
+
+    public function cashSession(): BelongsTo
+    {
+        return $this->belongsTo(CashSession::class);
+    }
 
     public function purchase(): BelongsTo
     {

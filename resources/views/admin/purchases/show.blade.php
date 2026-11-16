@@ -132,7 +132,7 @@
                     </dl>
                     @foreach($purchase->payments as $payment)
                         <div class="d-flex justify-content-between border-top py-1 small">
-                            <span>{{ $payment->paid_at->format('d/m/Y') }} · {{ $payment->paymentMethod?->name }}@if($payment->reference)<div class="text-muted">Ref. {{ $payment->reference }}</div>@endif</span>
+                            <span>{{ $payment->paid_at->format('d/m/Y') }} · {{ $payment->paymentMethod?->name }}@if($payment->account) · desde {{ $payment->account->name }}@elseif($payment->cashSession) · desde {{ $payment->cashSession->caja?->name }}@endif @if($payment->reference)<div class="text-muted">Ref. {{ $payment->reference }}</div>@endif</span>
                             <span class="fw-semibold">{{ $money($payment->amount) }}</span>
                         </div>
                     @endforeach
@@ -148,14 +148,7 @@
                                 @endforeach
                             </select>
                             <input type="text" name="reference" class="form-control form-control-sm" placeholder="Referencia (si aplica)" maxlength="80">
-                            @if($sessions->isNotEmpty())
-                                <select name="cash_session_id" class="form-select form-select-sm">
-                                    <option value="">No sale de caja (banco u otro)</option>
-                                    @foreach($sessions as $session)
-                                        <option value="{{ $session->id }}">Sale de {{ $session->caja?->name }}</option>
-                                    @endforeach
-                                </select>
-                            @endif
+                            <div class="small">@include('admin.finance.partials.source-picker', ['source' => $source, 'id' => 'purchase-pay'])</div>
                             <button class="btn btn-sm btn-success" type="submit"><i class="bi bi-plus-lg"></i> Registrar pago</button>
                         </form>
                     @endif

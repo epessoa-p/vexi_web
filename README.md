@@ -123,9 +123,101 @@ permisos.
 - **Soft delete e índices únicos.** `users.email`, `roles.slug`,
   `companies.tax_id` y `plans.slug` son `unique` sin incluir `deleted_at`: un
   registro borrado bloquea ese valor para siempre.
-- **Sin API todavía.** La app móvil (`../vexi_movil`) necesita
-  `routes/api.php` + Sanctum + `X-Company-Id` + `GET /me`. El diseño de
-  `Tenancy` y `SubscriptionGate` ya está preparado para ello.
+
+## Notificaciones (campana)
+
+La campana de la barra superior junta dos cosas:
+
+- **Requiere atención** (`App\Support\Alerts`): se calcula en vivo y desaparece
+  sola al resolverse — pacientes esperando, tus citas en 2 h, citas sin
+  confirmar, revisiones vencidas sin cita, dosis atrasadas, vacunas atrasadas,
+  agotados, vencidos, stock bajo y lotes por vencer. Respeta plan y permisos;
+  se cachea 60 s por persona.
+- **Novedades** (`user_notifications`, `App\Support\Notifier`): avisos
+  personales con leído/no leído — cita asignada, movida o cancelada, paciente
+  que llegó, resultados de laboratorio listos (a quien los pidió) y abonos
+  recibidos (a quien tiene `reports.finance`). Nunca se avisa a quien hizo la
+  acción. Las leídas se borran a los 90 días con `model:prune` (programado en
+  `routes/console.php`; en el servidor hace falta el cron de `schedule:run`).
+
+## API para la app móvil (`/api/v1`)
+
+Tokens de Sanctum (vencen a los 90 días, `SANCTUM_EXPIRATION` en minutos).
+Cada petición lleva `Authorization: Bearer <token>`, `X-Company-Id` y
+`Accept: application/json`. Capas: `auth:sanctum → api.tenant →
+api.subscription → api.plan → api.permission`, iguales a la web.
+
+| Método | Ruta | Para qué |
+|---|---|---|
+| POST | `/auth/login` | email, password, device_name → token + perfil |
+| GET | `/me` | usuario, veterinarias, permisos, plan y suscripción |
+| PUT | `/me/password` | cambia la clave y cierra las otras sesiones |
+| POST | `/auth/logout` | revoca el token actual |
+| GET | `/home` | resumen del día, próximas citas, alertas, no leídas |
+| GET/POST | `/notifications`, `/notifications/{id}/read`, `/notifications/read-all` | campana |
+| GET | `/appointments?date=` o `?from=&to=` (`&mine=1`) | agenda |
+| GET/POST | `/appointments/{id}`, `/appointments/{id}/{confirm\|check_in\|start\|finish\|no_show\|cancel}` | detalle y estados |
+| GET | `/appointments/options` | profesionales, servicios (con duración) y sucursales |
+| POST/PUT | `/appointments`, `/appointments/{id}` | agendar y reprogramar (valida solapamientos; en el PUT lo que no se envía se conserva) |
+| GET/POST | `/waiting-room`, `/appointments/{id}/assign` | sala de espera, llegada sin cita y asignar profesional |
+| GET/POST/PUT | `/clients?q=`, `/clients/{id}` | propietarios: búsqueda, ficha (mascotas y saldo), alta y edición |
+| GET | `/pets/options` | especies con sus razas, sexos, tamaños y estados |
+| POST/PUT | `/pets`, `/pets/{id}` | alta y edición de mascotas (en el PUT lo que no se envía se conserva) |
+| POST/DELETE | `/pets/{id}/photo` | foto de la mascota (multipart, campo `photo`, hasta 4 MB) |
+| GET | `/pets?q=`, `/pets/{id}` | búsqueda y ficha (propietario, salud, pesos, citas) |
+| GET | `/pets/{id}/consultations`, `/consultations/{id}` | historial y expediente |
+| GET | `/consultations/options` | catálogos y sugerencias para el formulario |
+| POST | `/consultations`, `/appointments/{id}/consultation` | abrir consulta (sin cita o al atender una cita) |
+| PUT | `/consultations/{id}` (`finish: true` para cerrar) | guardar; los listados que no se envían se conservan |
+| POST | `/consultations/{id}/followups` | seguimiento |
+| GET | `/consultations?status=in_progress`, `?review=due` (`&mine=1`) | borradores para retomar y revisiones pendientes |
+| GET | `/consultations/{id}/prescription.pdf` | receta en PDF (A5); en la web: `/consultas/{id}/receta.pdf` |
+| POST | `/consultations/{id}/prescription/{item}/dispense` | entregar un medicamento vinculado y descontarlo del stock |
+| DELETE | `/consultations/{id}` | descartar un borrador (una consulta finalizada no se borra) |
+| GET | `/vaccinations/due?tab=overdue\|upcoming` | atrasadas y próximas |
+| GET/POST | `/pets/{id}/vaccination-options`, `/pets/{id}/vaccinations` | registrar aplicación (`?vaccination_id=` al corregir) |
+| PUT/DELETE | `/vaccinations/{id}` | corregir o anular (la dosis vuelve al stock) |
+| GET/POST | `/pets/{id}/deworming-options`, `/pets/{id}/dewormings` | registrar desparasitación |
+| PUT/DELETE | `/dewormings/{id}` | corregir o anular |
+| GET | `/pets/{id}/health-card.pdf` | carnet sanitario en PDF |
+| GET | `/hospitalizations`, `/hospitalizations/{id}` | internados (`?pet_id=` = historial de la mascota), tratamientos, tomas, evolución, alta y `actions` |
+| GET | `/hospitalizations/options` | estados, espacios libres, profesionales, vías y productos (`?pet_id=`, `?consultation_id=`, `?hospitalization_id=`) |
+| POST | `/hospitalizations` | ingreso (sin fecha = ahora; el propietario sale de la mascota) |
+| POST | `/doses/{id}/give`, `/doses/{id}/skip`, `/hospitalizations/{id}/records` | tomas y cuidados (`condition` cambia el estado clínico; sin fecha = la del servidor) |
+| POST | `/hospitalizations/{id}/kennel`, `/hospitalizations/{id}/treatments`, `/hospitalizations/{id}/treatments/{t}/stop` | espacio y tratamientos |
+| POST | `/hospitalizations/{id}/discharge`, `/hospitalizations/{id}/cancel` | alta o fallecimiento, y anulación (`hospitalizations.create`) |
+| GET | `/products?q=&status=low\|out`, `/products/{id}`, `/products/expiring` | inventario |
+| GET | `/products/lookup?code=` | producto por código de barras o código interno, exacto (404 `product_not_found`) |
+| GET | `/products/{id}/movements` | kardex (`inventory.view`) |
+| GET/POST | `/stock-movements/options`, `/stock-movements` | conteo físico, entrada o salida (`inventory.create`; las transferencias, solo en la web) |
+| GET | `/home` → `finance` | cobrado hoy y en el mes (vs. los mismos días del mes anterior) y por cobrar; solo con `reports.finance` y el módulo de ventas |
+| GET | `/reports/summary?preset=this_month\|last_month\|last_30\|last_90\|this_year\|last_year&branch_id=` | Reportes › Resumen: ingresos, utilidad, ventas, consultas, comparaciones, lectura en lenguaje claro (`reports.finance`, módulos `estadisticas` y `pos`) |
+| GET | `/receivables?q=&overdue=1`, `/clients/{id}/receivables` | deudores con recordatorio por WhatsApp, cobros recientes; lo que debe un cliente venta por venta (`sales.view`) |
+| GET/POST | `/payments/options`, `/sales/{id}/payments` | métodos de pago y cajas abiertas; abono con las reglas de la web y recibo por WhatsApp (`sales.create`) |
+| GET | `/finance/options?group=general\|basico\|proveedor\|personal` | categorías del grupo, `default_category_id`, proveedores, personal, `sources`, cuentas, cajas abiertas (`expenses.create`) |
+| GET/POST | `/finance/expenses?from=&to=&group=&category=&source=`, `/finance/expenses` | gastos con `total` sin anulados; alta con `source` (account/cash/external) y `receipt` opcional |
+| GET/PATCH | `/finance/expenses/{id}`, `/finance/expenses/{id}/cancel` | detalle; anular con `cancel_reason` (el dinero vuelve) |
+| GET | `/finance/basics?month=YYYY-MM` | control del mes de los servicios básicos |
+| GET/POST/PUT | `/finance/expense-categories` | categorías con `type` y `frequency` |
+| GET/POST/PUT | `/finance/accounts`, `/finance/accounts/{id}/movements`, `/finance/accounts/{id}/transfer`, `PATCH /finance/movements/{id}/cancel` | cuentas, extracto, ingreso/egreso, transferencia y anulación (módulo `finanzas`) |
+| GET | `/commissions/pending`, `/commissions/summary?from=&to=`, `/commissions/professionals/{user}?from=&to=` | por pagar (cualquier fecha), resumen y detalle (`commissions.view`, módulo `comisiones`) |
+| POST | `/commissions/professionals/{user}/settle` | liquidar: `period_start`, `period_end`, `notes` y el origen del dinero (`source`…) (`commissions.create`) |
+| GET/PATCH | `/commissions/settlements`, `/commissions/settlements/{id}`, `/commissions/settlements/{id}/cancel` | historial, comprobante y anulación (`commissions.edit`) |
+| GET | `/me/commissions?from=&to=` | las comisiones del usuario conectado (sin permisos extra) |
+| GET | `/lab/options` | estudios activos por categoría y profesionales |
+| GET | `/lab?status=open\|completed\|…&pet_id=&consultation_id=&q=` (`&mine=1`) | estudios; `out_of_range` cuenta los valores fuera de referencia |
+| POST | `/lab` | solicitar uno o varios estudios (uno por tipo); el propietario y la fecha salen de la mascota y del día de la veterinaria |
+| GET | `/lab/{id}` | detalle: resultados con `flag` (`low`/`high`/`normal`), `rows` para cargar, adjuntos, seguimiento y acciones posibles |
+| PUT | `/lab/{id}/results` (`finish: true` para completar) | guardar resultados; lo que no se envía se conserva. Al completar avisa a quien lo solicitó |
+| POST | `/lab/{id}/{start\|deliver\|cancel}` | en proceso, entregado o anulado (`cancel_reason`) |
+| POST/GET/DELETE | `/lab/{id}/attachments`, `/lab/{id}/attachments/{a}` | fotos o PDF del informe (multipart `files[]`, hasta 10 MB c/u) |
+| GET | `/lab/{id}/report.pdf` | informe en PDF (A4, con las fotos adjuntas); en la web: `/laboratorio/{id}/informe.pdf` |
+
+Errores con `code`: `company_required` (409), `company_forbidden`,
+`permission_denied`, `plan_module_missing`, `subscription_inactive`,
+`subscription_grace_readonly` (403); validación en 422 con `errors`.
+De negocio (422): `appointment_closed`, `invalid_transition`,
+`consultation_closed`, `cannot_dispense`, `lab_closed`, `lab_not_ready`.
 
 ## Módulos clínicos
 
@@ -143,7 +235,7 @@ permisos.
 | Hospitalización: admisión, tratamientos, cuidados, costos y alta | `/hospitalizacion` | `hospitalizations.*` | `hospitalizacion` |
 | Jaulas y espacios de internación | `/configuracion/espacios` | `kennels.*` | `hospitalizacion` |
 | Reportes: resumen, finanzas, ventas, clínica e inventario; Excel e impresión | `/reportes` | `reports.view`, `reports.finance`, `reports.export` | `estadisticas` |
-| Vacunación (calendario, aplicaciones, desparasitaciones, carnet) | `/vacunacion`, `/mascotas/{id}/carnet` | `vaccinations.*` | `vacunas` |
+| Vacunación (calendario, aplicaciones, desparasitaciones, carnet) | `/vacunacion`, `/mascotas/{id}/carnet`, `/mascotas/{id}/carnet.pdf` | `vaccinations.*` | `vacunas` |
 | Catálogo de vacunas y protocolos | `/configuracion/vacunas` | `vaccines.*` | `vacunas` |
 | Productos y kardex | `/inventario/productos` | `products.*` | `inventario` |
 | Movimientos (entradas, salidas, ajustes, transferencias) y vencimientos | `/inventario/movimientos`, `/inventario/vencimientos` | `inventory.*` | `inventario` |

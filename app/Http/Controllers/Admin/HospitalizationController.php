@@ -74,6 +74,14 @@ class HospitalizationController extends Controller
 
     public function store()
     {
+        $hospitalization = $this->admitPatient();
+
+        return redirect()->route('hospitalizations.show', $hospitalization)->with('success', 'Paciente internado.');
+    }
+
+    /** Valida la admisión e interna al paciente (la web y la app). */
+    protected function admitPatient(): Hospitalization
+    {
         $companyId = app(Tenancy::class)->id();
 
         $validated = request()->validate([
@@ -104,12 +112,10 @@ class HospitalizationController extends Controller
 
         $this->ensureProfessional($validated['veterinarian_id'] ?? null, 'veterinarian_id');
 
-        $hospitalization = Hospitalizations::admit(collect($validated)->except('client_id')->all() + [
+        return Hospitalizations::admit(collect($validated)->except('client_id')->all() + [
             'veterinarian_id' => $validated['veterinarian_id'] ?? auth()->id(),
             'daily_rate' => (float) ($validated['daily_rate'] ?? 0),
         ]);
-
-        return redirect()->route('hospitalizations.show', $hospitalization)->with('success', 'Paciente internado.');
     }
 
     public function show(Hospitalization $hospitalization)

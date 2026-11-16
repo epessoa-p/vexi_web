@@ -8,6 +8,7 @@ use App\Models\PaymentMethod;
 use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Support\Cash;
+use App\Support\PaymentSource;
 use App\Support\Purchases;
 use App\Support\Stock;
 use App\Support\Tenancy;
@@ -115,12 +116,13 @@ class PurchaseController extends Controller
     public function show(Purchase $purchase)
     {
         $purchase->load(['supplier', 'branch', 'user', 'items.product', 'receptions.items.purchaseItem.product', 'receptions.user',
-            'payments.paymentMethod', 'payments.user']);
+            'payments.paymentMethod', 'payments.user', 'payments.account', 'payments.cashSession.caja']);
 
         return view('admin.purchases.show', [
             'purchase' => $purchase,
             'paymentMethods' => PaymentMethod::where('active', true)->orderBy('sort')->get(),
             'sessions' => Cash::enabled() ? Cash::openSessions() : collect(),
+            'source' => PaymentSource::options(),
         ]);
     }
 
@@ -152,9 +154,13 @@ class PurchaseController extends Controller
             'cash_session_id' => ['nullable', 'integer'],
         ], [], ['amount' => 'monto']);
 
+        // «¿De dónde sale el dinero?»: cuenta o caja (PaymentSource). Sin elegir, como antes: la caja indicada o ninguna.
+        $from = request()->filled('source')
+            ? PaymentSource::validate(request()->all())
+            : ['account' => null, 'session' => ! empty($validated['cash_session_id']) ? Cash::sessionFor((int) $validated['cash_session_id']) : null];
+
         Purchases::addPayment($purchase, PaymentMethod::find($validated['payment_method_id']), (float) $validated['amount'],
-            $validated['reference'] ?? null,
-            ! empty($validated['cash_session_id']) ? Cash::sessionFor((int) $validated['cash_session_id']) : null);
+            $validated['reference'] ?? null, $from['session'], $from['account']);
 
         return back()->with('success', 'Pago al proveedor registrado.');
     }

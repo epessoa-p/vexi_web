@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\ExpenseCategory;
 use App\Models\PaymentMethod;
 use App\Support\Tenancy;
 use Illuminate\Validation\Rule;
@@ -38,27 +37,6 @@ class SalesSettingsController extends Controller
         return back()->with('success', 'Método de pago actualizado.');
     }
 
-    public function expenseCategories()
-    {
-        return view('admin.settings.expense-categories', [
-            'categories' => ExpenseCategory::withCount('expenses')->orderBy('name')->get(),
-        ]);
-    }
-
-    public function storeExpenseCategory()
-    {
-        ExpenseCategory::create($this->validateExpenseCategory() + ['active' => true]);
-
-        return back()->with('success', 'Categoría agregada.');
-    }
-
-    public function updateExpenseCategory(ExpenseCategory $category)
-    {
-        $category->update($this->validateExpenseCategory($category) + ['active' => request()->boolean('active')]);
-
-        return back()->with('success', 'Categoría actualizada.');
-    }
-
     /** @return array<string, mixed> */
     protected function validatePaymentMethod(): array
     {
@@ -68,14 +46,5 @@ class SalesSettingsController extends Controller
         ], [], ['name' => 'nombre']);
 
         return $validated + ['requires_reference' => request()->boolean('requires_reference')];
-    }
-
-    /** @return array<string, mixed> */
-    protected function validateExpenseCategory(?ExpenseCategory $category = null): array
-    {
-        return request()->validate([
-            'name' => ['required', 'string', 'max:80',
-                Rule::unique('expense_categories', 'name')->where('company_id', app(Tenancy::class)->id())->ignore($category?->id)],
-        ], ['name.unique' => 'Esa categoría ya existe.'], ['name' => 'nombre']);
     }
 }

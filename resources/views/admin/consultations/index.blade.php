@@ -42,7 +42,15 @@
         </div>
     @endif
 
+    @if($reviewDue)
+        <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span><i class="bi bi-arrow-repeat"></i> <strong>Revisiones pendientes:</strong> pacientes que debían volver hasta hoy y aún no tienen consulta ni cita agendada. Agéndales una cita para que salgan de esta lista.</span>
+            <a href="{{ route('consultations.index') }}" class="btn btn-sm btn-light border">Ver todas las consultas</a>
+        </div>
+    @endif
+
     <form method="GET" class="card border-0 shadow-sm mb-3">
+        @if($reviewDue)<input type="hidden" name="review" value="due">@endif
         <div class="card-body row g-2 align-items-end">
             <div class="col-md-3">
                 <label class="form-label small text-muted mb-1">Paciente o propietario</label>
@@ -110,10 +118,18 @@
                                         <div>{{ $consultation->primary_diagnosis->description }}</div>
                                     @endif
                                     <small class="text-muted">{{ $consultation->reason }}</small>
+                                    @if($reviewDue)
+                                        <div class="small text-{{ $consultation->next_review_at->isToday() ? 'primary' : 'danger' }}">
+                                            <i class="bi bi-arrow-repeat"></i> Revisión {{ $consultation->next_review_at->isToday() ? 'hoy' : 'el ' . $consultation->next_review_at->format('d/m/Y') }}
+                                        </div>
+                                    @endif
                                 </td>
                                 <td>{{ $consultation->veterinarian?->name ?? '-' }}</td>
                                 <td><span class="badge bg-{{ $consultation->status_color }}">{{ $consultation->status_label }}</span></td>
                                 <td class="text-end pe-3 text-nowrap">
+                                    @if($reviewDue && $can('appointments.create') && $tenantCompany?->planAllows('agenda'))
+                                        <a href="{{ route('appointments.create', ['pet_id' => $consultation->pet_id]) }}" class="btn btn-sm btn-primary"><i class="bi bi-calendar-plus"></i> Agendar</a>
+                                    @endif
                                     @if($consultation->isOpen() && $can('consultations.edit'))
                                         <a href="{{ route('consultations.edit', $consultation) }}" class="btn btn-sm btn-primary"><i class="bi bi-pencil"></i> Continuar</a>
                                     @else
@@ -122,7 +138,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="text-center py-5 text-muted">No hay consultas registradas.</td></tr>
+                            <tr><td colspan="6" class="text-center py-5 text-muted">{{ $reviewDue ? 'No hay revisiones pendientes. ¡Todo al día!' : 'No hay consultas registradas.' }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

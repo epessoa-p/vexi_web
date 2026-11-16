@@ -9,6 +9,7 @@ use App\Models\Client;
 use App\Models\Company;
 use App\Models\Consultation;
 use App\Models\Expense;
+use App\Models\ExpenseCategory;
 use App\Models\PaymentMethod;
 use App\Models\Pet;
 use App\Models\Product;
@@ -311,13 +312,16 @@ class SalesTest extends TestCase
         $session = $this->openCash(100);
         $this->as()->post(route('cash.movement', $session), ['type' => 'withdrawal', 'payment_method_id' => $this->cash->id, 'amount' => 20, 'description' => 'Depósito'])
             ->assertSessionHasNoErrors();
-        $this->as()->post(route('expenses.store'), ['concept' => 'Gasas', 'amount' => 30, 'spent_at' => now()->toDateString(),
-            'payment_method_id' => $this->cash->id, 'cash_session_id' => $session->id])->assertSessionHasNoErrors();
+        $category = ExpenseCategory::allCompanies()->where('company_id', $this->company->id)->where('name', 'Insumos y materiales')->firstOrFail();
+        $this->as()->post(route('expenses.store'), ['group' => 'general', 'expense_category_id' => $category->id, 'concept' => 'Gasas', 'amount' => 30,
+            'spent_at' => now()->toDateString(), 'source' => 'cash', 'cash_session_id' => $session->id])->assertSessionHasNoErrors();
 
         $this->assertSame(50.0, $session->fresh()->expectedCash());
 
         $expense = Expense::allCompanies()->firstOrFail();
-        $this->as()->delete(route('expenses.destroy', $expense))->assertSessionHasNoErrors();
+        // Anular devuelve el efectivo al mismo turno.
+        $this->as()->post(route('expenses.cancel', $expense), ['cancel_reason' => 'Error de carga'])->assertSessionHasNoErrors();
+        $this->assertSame('anulado', $expense->fresh()->status);
         $this->assertSame(80.0, $session->fresh()->expectedCash());
 
         $this->as()->post(route('cash.close', $session), ['counted_cash' => 75])->assertSessionHasNoErrors();

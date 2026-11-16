@@ -18,7 +18,7 @@ class Sale extends Model
     use HasFactory, BelongsToCompany;
 
     protected $fillable = [
-        'company_id', 'branch_id', 'cash_session_id', 'number', 'client_id', 'pet_id', 'user_id', 'status',
+        'company_id', 'branch_id', 'cash_session_id', 'number', 'client_id', 'pet_id', 'user_id', 'professional_id', 'status',
         'subtotal', 'discount', 'total', 'paid', 'refunded', 'balance', 'due_date', 'notes',
         'cancelled_at', 'cancelled_by', 'cancel_reason',
     ];
@@ -121,5 +121,10 @@ class Sale extends Model
     public function scopeReceivable(Builder $query): Builder
     {
         return $query->where('status', 'completed')->where('balance', '>', 0);
+    }
+    /** Quien atendió (comisiones). */
+    public function professional(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'professional_id');
     }
 }

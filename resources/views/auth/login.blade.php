@@ -6,8 +6,7 @@
 <div class="auth-container">
     <div class="auth-card">
         <div class="auth-header">
-            <div class="logo"><i class="bi bi-scissors"></i></div>
-            <h1>Vexi</h1>
+            <img src="{{ asset('images/brand/vexi-logo.png') }}" alt="Vexi" class="auth-logo">
             <p>Inicia sesión para acceder</p>
         </div>
 

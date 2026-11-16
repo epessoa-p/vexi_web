@@ -52,25 +52,7 @@ class PetController extends Controller
         $validated = $this->validatePet();
 
         try {
-            $pet = DB::transaction(function () use ($validated) {
-                $pet = Pet::create([
-                    ...collect($validated)->except('photo')->all(),
-                    'sterilized' => request()->boolean('sterilized'),
-                    'photo' => $this->storePhoto(request()->file('photo')),
-                ]);
-
-                // El peso inicial abre el historial.
-                if ($pet->weight !== null) {
-                    $pet->weights()->create([
-                        'weight' => $pet->weight,
-                        'recorded_at' => now()->toDateString(),
-                        'notes' => 'Peso al registrar',
-                        'recorded_by' => auth()->id(),
-                    ]);
-                }
-
-                return $pet;
-            });
+            $pet = $this->createPet($validated);
 
             return redirect()->route('pets.show', $pet)->with('success', 'Mascota registrada exitosamente.');
         } catch (\Throwable $exception) {
@@ -130,42 +112,78 @@ class PetController extends Controller
         $validated = $this->validatePet($pet);
 
         try {
-            DB::transaction(function () use ($pet, $validated) {
-                $data = [
-                    ...collect($validated)->except(['photo', 'weight'])->all(),
-                    'sterilized' => request()->boolean('sterilized'),
-                ];
-
-                if (request()->boolean('remove_photo')) {
-                    $this->deletePhoto($pet->photo);
-                    $data['photo'] = null;
-                }
-
-                if ($file = request()->file('photo')) {
-                    $this->deletePhoto($pet->photo);
-                    $data['photo'] = $this->storePhoto($file);
-                }
-
-                $pet->update($data);
-
-                // Un peso distinto al vigente es una medición nueva: va al
-                // historial con fecha de hoy en vez de sobrescribir el anterior.
-                $weight = $validated['weight'] ?? null;
-                if ($weight !== null && (float) $weight !== (float) $pet->weight) {
-                    $pet->weights()->create([
-                        'weight' => $weight,
-                        'recorded_at' => now()->toDateString(),
-                        'recorded_by' => auth()->id(),
-                    ]);
-                    $pet->syncCurrentWeight();
-                }
-            });
+            $this->updatePet($pet, $validated);
 
             return redirect()->route('pets.show', $pet)->with('success', 'Mascota actualizada exitosamente.');
         } catch (\Throwable $exception) {
             Log::error('Error al actualizar mascota', ['pet_id' => $pet->id, 'message' => $exception->getMessage()]);
             return back()->withInput()->withErrors(['error' => 'No fue posible actualizar la mascota.']);
         }
+    }
+
+    /**
+     * Alta (web y API). El peso inicial abre el historial.
+     *
+     * @param array<string, mixed> $validated
+     */
+    protected function createPet(array $validated): Pet
+    {
+        return DB::transaction(function () use ($validated) {
+            $pet = Pet::create([
+                ...collect($validated)->except('photo')->all(),
+                'sterilized' => request()->boolean('sterilized'),
+                'photo' => $this->storePhoto(request()->file('photo')),
+            ]);
+
+            if ($pet->weight !== null) {
+                $pet->weights()->create([
+                    'weight' => $pet->weight,
+                    'recorded_at' => now()->toDateString(),
+                    'notes' => 'Peso al registrar',
+                    'recorded_by' => auth()->id(),
+                ]);
+            }
+
+            return $pet;
+        });
+    }
+
+    /**
+     * Edición (web y API). Un peso distinto al vigente es una medición nueva:
+     * va al historial con fecha de hoy en vez de sobrescribir el anterior.
+     *
+     * @param array<string, mixed> $validated
+     */
+    protected function updatePet(Pet $pet, array $validated): void
+    {
+        DB::transaction(function () use ($pet, $validated) {
+            $data = [
+                ...collect($validated)->except(['photo', 'weight'])->all(),
+                'sterilized' => request()->boolean('sterilized'),
+            ];
+
+            if (request()->boolean('remove_photo')) {
+                $this->deletePhoto($pet->photo);
+                $data['photo'] = null;
+            }
+
+            if ($file = request()->file('photo')) {
+                $this->deletePhoto($pet->photo);
+                $data['photo'] = $this->storePhoto($file);
+            }
+
+            $pet->update($data);
+
+            $weight = $validated['weight'] ?? null;
+            if ($weight !== null && (float) $weight !== (float) $pet->weight) {
+                $pet->weights()->create([
+                    'weight' => $weight,
+                    'recorded_at' => now()->toDateString(),
+                    'recorded_by' => auth()->id(),
+                ]);
+                $pet->syncCurrentWeight();
+            }
+        });
     }
 
     public function destroy(Pet $pet)

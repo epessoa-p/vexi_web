@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\Service;
+use App\Support\Notifier;
 use App\Support\Staff;
 use App\Support\Tenancy;
 use Illuminate\Validation\Rule;
@@ -35,6 +36,13 @@ class WaitingRoomController extends Controller
     /** Paciente sin cita que llega ahora: entra directo a la espera. */
     public function walkIn()
     {
+        $this->createWalkIn();
+
+        return redirect()->route('waiting-room.index')->with('success', 'Paciente agregado a la sala de espera.');
+    }
+
+    protected function createWalkIn(): Appointment
+    {
         $companyId = app(Tenancy::class)->id();
 
         $validated = request()->validate([
@@ -55,7 +63,7 @@ class WaitingRoomController extends Controller
 
         $minutes = Service::find($validated['service_id'] ?? null)?->duration_minutes ?? config('vexi.agenda.default_duration');
 
-        Appointment::create($validated + [
+        $appointment = Appointment::create($validated + [
             'starts_at' => now(),
             'ends_at' => now()->addMinutes($minutes),
             'status' => 'waiting',
@@ -64,18 +72,30 @@ class WaitingRoomController extends Controller
             'created_by' => auth()->id(),
         ]);
 
-        return redirect()->route('waiting-room.index')->with('success', 'Paciente agregado a la sala de espera.');
+        Notifier::appointment($appointment, 'arrived');
+
+        return $appointment;
     }
 
     /** Asignar (o cambiar) el profesional que atenderá. */
     public function assign(Appointment $appointment)
     {
+        $this->assignProfessional($appointment);
+
+        return back()->with('success', 'Profesional asignado.');
+    }
+
+    protected function assignProfessional(Appointment $appointment): void
+    {
         $validated = request()->validate(['veterinarian_id' => ['nullable', 'integer']]);
         $this->ensureProfessional($validated['veterinarian_id'] ?? null);
 
+        $previousVet = $appointment->veterinarian_id;
         $appointment->update(['veterinarian_id' => $validated['veterinarian_id'] ?? null]);
 
-        return back()->with('success', 'Profesional asignado.');
+        if ($appointment->veterinarian_id && (int) $appointment->veterinarian_id !== (int) $previousVet) {
+            Notifier::appointment($appointment, $appointment->status === 'waiting' ? 'arrived' : 'assigned');
+        }
     }
 
     protected function ensureProfessional(?int $userId): void

@@ -87,7 +87,23 @@ class LoginController extends Controller
 
         $this->activateCompany($company->id);
 
-        return redirect()->route('dashboard');
+        $next = self::internalPath(request('redirect'));
+
+        return $next ? redirect()->to($next) : redirect()->route('dashboard');
+    }
+
+    /**
+     * Solo rutas de esta misma aplicación: "/consultas", nunca "//otro.com" ni
+     * "https://otro.com" (redirección abierta).
+     */
+    public static function internalPath(mixed $path): ?string
+    {
+        if (! is_string($path) || ! str_starts_with($path, '/') || str_starts_with($path, '//')
+            || str_contains($path, '\\') || preg_match('/[\x00-\x1F]/', $path)) {
+            return null;
+        }
+
+        return $path;
     }
 
     /**

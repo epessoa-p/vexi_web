@@ -113,11 +113,6 @@ class ClinicalCatalog
         ['Tarjeta', 'card', false],
     ];
 
-    public const EXPENSE_CATEGORIES = [
-        'Alquiler', 'Servicios básicos', 'Sueldos y honorarios', 'Insumos y materiales',
-        'Mantenimiento', 'Impuestos', 'Publicidad', 'Otros',
-    ];
-
     public static function seedFor(Company|int $company): void
     {
         $companyId = $company instanceof Company ? $company->id : $company;
@@ -143,9 +138,8 @@ class ClinicalCatalog
             );
         }
 
-        foreach (self::EXPENSE_CATEGORIES as $name) {
-            ExpenseCategory::forCompany($companyId)->firstOrCreate(['company_id' => $companyId, 'name' => $name], ['active' => true]);
-        }
+        // Con su tipo: generales, servicios básicos, proveedores y personal (Finanzas).
+        ExpenseCategory::ensureDefaults($companyId);
 
         foreach (self::PRODUCT_CATEGORIES as $name) {
             ProductCategory::forCompany($companyId)->firstOrCreate(['company_id' => $companyId, 'name' => $name], ['active' => true]);

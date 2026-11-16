@@ -42,6 +42,20 @@
                                 </select>
                             </div>
                         </div>
+                        @if($professionals->isNotEmpty())
+                            <div class="row g-2 mt-1">
+                                <div class="col-md-7">
+                                    <label class="form-label small text-muted mb-1" for="pos-professional"><i class="bi bi-person-badge"></i> Atendido por <span class="text-muted">(comisiones)</span></label>
+                                    <select name="professional_id" id="pos-professional" class="form-select">
+                                        <option value="">— Nadie en particular —</option>
+                                        @foreach($professionals as $professional)
+                                            <option value="{{ $professional->id }}" @selected((string) old('professional_id') === (string) $professional->id)>{{ $professional->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-5 small text-muted d-flex align-items-end pb-1">Lo atendido (consultas, internaciones, estudios) va solo a su profesional. Puedes cambiarlo en cada línea.</div>
+                            </div>
+                        @endif
                         <div id="billable" class="mt-3 d-none">
                             <div class="small fw-semibold text-warning-emphasis mb-1"><i class="bi bi-clipboard2-pulse"></i> Pendiente de cobro</div>
                             <div id="billable-list" class="d-flex flex-column gap-1"></div>
@@ -175,6 +189,7 @@
     };
     const json = (url) => fetch(url, { headers: { 'Accept': 'application/json' } }).then((r) => r.ok ? r.json() : []);
     const $ = (id) => document.getElementById(id);
+    const professionals = @json($professionals->map(fn ($p) => ['id' => $p->id, 'name' => $p->name])->values());
 
     // Tras un error de validación se recupera el carrito enviado.
     let cart = (@json(old('items', []))).map((l) => Object.assign({}, l, {
@@ -183,6 +198,7 @@
         consultation_id: l.consultation_id ? Number(l.consultation_id) : undefined,
         lab_request_id: l.lab_request_id ? Number(l.lab_request_id) : undefined,
         hospitalization_id: l.hospitalization_id ? Number(l.hospitalization_id) : undefined,
+        professional_id: l.professional_id ? Number(l.professional_id) : undefined,
     }));
     // Una línea puede venir de algo ya atendido; su clave coincide con la de Billables.
     const LINKS = { consultation_id: 'consulta', lab_request_id: 'estudio', hospitalization_id: 'internación' };
@@ -216,6 +232,16 @@
                 '<td class="text-end pe-2 small fw-semibold">' + money(total) + '</td>' +
                 '<td><button type="button" class="btn btn-sm btn-link text-danger p-0" title="Quitar"><i class="bi bi-x-circle"></i></button></td>';
             tr.querySelector('.desc').textContent = line.description;
+            if (professionals.length) {
+                const select = document.createElement('select');
+                select.className = 'form-select form-select-sm mt-1 py-0 line-professional';
+                select.title = 'Quién atendió esta línea (comisiones)';
+                select.add(new Option(linkField(line) ? 'Profesional de lo atendido' : 'El de la venta', ''));
+                professionals.forEach((p) => select.add(new Option(p.name, p.id)));
+                select.value = line.professional_id || '';
+                select.addEventListener('change', () => { line.professional_id = select.value ? Number(select.value) : undefined; });
+                tr.querySelector('.desc').after(select);
+            }
             tr.querySelectorAll('input').forEach(function (input) {
                 input.value = line[input.dataset.field];
                 input.addEventListener('change', function () { line[input.dataset.field] = Math.max(round(input.value), 0); render(); });
@@ -375,7 +401,7 @@
             hidden.appendChild(input);
         };
         cart.forEach(function (l, i) {
-            ['type', 'product_id', 'service_id', 'consultation_id', 'lab_request_id', 'hospitalization_id', 'description', 'quantity', 'unit_price', 'discount']
+            ['type', 'product_id', 'service_id', 'consultation_id', 'lab_request_id', 'hospitalization_id', 'professional_id', 'description', 'quantity', 'unit_price', 'discount']
                 .forEach((key) => field('items[' + i + '][' + key + ']', l[key]));
         });
         document.querySelectorAll('.payment-row').forEach(function (row, i) {

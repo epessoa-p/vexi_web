@@ -2,7 +2,7 @@
     $pet = $h->pet;
     $money = fn ($v) => \App\Support\Money::format($v, $company);
     $num = fn ($v) => \App\Support\Stock::number($v);
-    $logo = $company?->logo ? asset('storage/' . $company->logo) : null;
+    $logo = $company?->logo_url ?? asset(\App\Models\Company::DEFAULT_LOGO);
     $evolution = $h->records->where('type', 'evolution')->sortBy('recorded_at');
 @endphp
 <!DOCTYPE html>

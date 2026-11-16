@@ -2,7 +2,7 @@
     $c = $consultation;
     $pet = $c->pet;
     $vet = $c->veterinarian;
-    $logo = $company?->logo ? asset('storage/' . $company->logo) : null;
+    $logo = $company?->logo_url ?? asset(\App\Models\Company::DEFAULT_LOGO);
 @endphp
 <!DOCTYPE html>
 <html lang="es">
@@ -43,7 +43,8 @@
 </head>
 <body>
     <div class="toolbar">
-        <button type="button" onclick="window.print()">Imprimir / guardar como PDF</button>
+        <button type="button" onclick="window.print()">Imprimir</button>
+        <a href="{{ route('consultations.prescription.pdf', $c) }}" style="display:inline-block;margin-left:8px;padding:8px 18px;border-radius:6px;background:#2A78D6;color:#fff;text-decoration:none">Descargar PDF</a>
     </div>
 
     <div class="sheet">

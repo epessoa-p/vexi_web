@@ -11,6 +11,7 @@ use App\Support\Stock;
 use App\Support\Tenancy;
 use Carbon\Carbon;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Movimientos de inventario (§7.3): entradas, salidas, ajustes por
@@ -58,6 +59,22 @@ class StockMovementController extends Controller
 
     public function store()
     {
+        [$product, $operation] = $this->registerMovement();
+
+        $redirect = request('return') === 'product'
+            ? redirect()->route('products.show', $product)
+            : redirect()->route('stock-movements.create', ['operation' => $operation]);
+
+        return $redirect->with('success', self::OPERATIONS[$operation] . " registrada: {$product->name}.");
+    }
+
+    /**
+     * Valida y registra el movimiento (la web y la app).
+     *
+     * @return array{0: Product, 1: string} el producto y la operación
+     */
+    protected function registerMovement(): array
+    {
         $companyId = app(Tenancy::class)->id();
         $branchRule = Rule::exists('branches', 'id')->where('company_id', $companyId)->whereNull('deleted_at');
 
@@ -90,11 +107,11 @@ class StockMovementController extends Controller
 
         // El lote elegido debe ser de ese producto y de esa sucursal.
         if ($batch && ($batch->product_id !== $product->id || $batch->branch_id !== $branch->id)) {
-            return back()->withInput()->withErrors(['product_batch_id' => 'El lote no corresponde al producto y la sucursal elegidos.']);
+            throw ValidationException::withMessages(['product_batch_id' => 'El lote no corresponde al producto y la sucursal elegidos.']);
         }
 
         if ($validated['operation'] !== 'adjustment' && $quantity <= 0) {
-            return back()->withInput()->withErrors(['quantity' => 'La cantidad debe ser mayor a cero.']);
+            throw ValidationException::withMessages(['quantity' => 'La cantidad debe ser mayor a cero.']);
         }
 
         match ($validated['operation']) {
@@ -113,11 +130,7 @@ class StockMovementController extends Controller
             'transfer' => Stock::transfer($product, $branch, Branch::findOrFail($validated['to_branch_id']), $quantity, $batch, $notes),
         };
 
-        $redirect = request('return') === 'product'
-            ? redirect()->route('products.show', $product)
-            : redirect()->route('stock-movements.create', ['operation' => $validated['operation']]);
-
-        return $redirect->with('success', self::OPERATIONS[$validated['operation']] . " registrada: {$product->name}.");
+        return [$product, $validated['operation']];
     }
 
     /** Sucursales activas; si no hay ninguna, se crea la principal. */

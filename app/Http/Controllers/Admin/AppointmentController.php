@@ -8,6 +8,7 @@ use App\Models\Branch;
 use App\Models\Client;
 use App\Models\Pet;
 use App\Models\Service;
+use App\Support\Notifier;
 use App\Support\Staff;
 use App\Support\Tenancy;
 use Carbon\Carbon;
@@ -77,6 +78,14 @@ class AppointmentController extends Controller
 
     public function store()
     {
+        $appointment = $this->createAppointment();
+
+        return redirect()->route('appointments.show', $appointment)->with('success', 'Cita agendada.');
+    }
+
+    /** Alta de cita (web y API): valida solapamientos y avisa al profesional. */
+    protected function createAppointment(): Appointment
+    {
         $data = $this->validateAppointment();
 
         $appointment = Appointment::create($data + [
@@ -85,7 +94,9 @@ class AppointmentController extends Controller
             'created_by' => auth()->id(),
         ]);
 
-        return redirect()->route('appointments.show', $appointment)->with('success', 'Cita agendada.');
+        Notifier::appointment($appointment, 'assigned');
+
+        return $appointment;
     }
 
     public function show(Appointment $appointment)
@@ -117,9 +128,24 @@ class AppointmentController extends Controller
                 ->withErrors(['error' => 'Solo se pueden modificar citas que no se cerraron.']);
         }
 
-        $appointment->update($this->validateAppointment($appointment));
+        $this->updateAppointment($appointment);
 
         return redirect()->route('appointments.show', $appointment)->with('success', 'Cita actualizada.');
+    }
+
+    /** Reprogramar o reasignar (web y API); quien llama verifica que siga activa. */
+    protected function updateAppointment(Appointment $appointment): void
+    {
+        $previousVet = $appointment->veterinarian_id;
+        $previousStart = $appointment->starts_at;
+
+        $appointment->update($this->validateAppointment($appointment));
+
+        if ((int) $appointment->veterinarian_id !== (int) $previousVet) {
+            Notifier::appointment($appointment, 'assigned');
+        } elseif (! $appointment->starts_at->equalTo($previousStart)) {
+            Notifier::appointment($appointment, 'rescheduled');
+        }
     }
 
     /** Reprogramar arrastrando en el calendario (JSON). */
@@ -142,6 +168,7 @@ class AppointmentController extends Controller
         }
 
         $appointment->update(['starts_at' => $start, 'ends_at' => $end]);
+        Notifier::appointment($appointment, 'rescheduled');
 
         return response()->json(['message' => 'Cita reprogramada.']);
     }
@@ -164,6 +191,12 @@ class AppointmentController extends Controller
         if (! $appointment->transition($action, $reason)) {
             return back()->withErrors(['error' => "No se puede «{$this->actionLabel($action)}» una cita {$appointment->status_label}."]);
         }
+
+        match ($action) {
+            'cancel' => Notifier::appointment($appointment, 'cancelled'),
+            'check_in' => Notifier::appointment($appointment, 'arrived'),
+            default => null,
+        };
 
         return back()->with('success', "Cita: {$appointment->status_label}.");
     }

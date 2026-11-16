@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Branch;
 use App\Models\CashSession;
+use App\Models\FinanceAccount;
 use App\Models\Company;
 use App\Models\PaymentMethod;
 use App\Models\Purchase;
@@ -204,9 +205,10 @@ class Purchases
     }
 
     /** Pago al proveedor (§8.4); si sale de una caja, queda como egreso. */
-    public static function addPayment(Purchase $purchase, PaymentMethod $method, float $amount, ?string $reference, ?CashSession $session): void
+    /** Pago al proveedor desde un turno de caja o desde una cuenta de la tesorería (o anotado sin ninguno). */
+    public static function addPayment(Purchase $purchase, PaymentMethod $method, float $amount, ?string $reference, ?CashSession $session, ?FinanceAccount $account = null): void
     {
-        DB::transaction(function () use ($purchase, $method, $amount, $reference, $session) {
+        DB::transaction(function () use ($purchase, $method, $amount, $reference, $session, $account) {
             $purchase = Purchase::lockForUpdate()->with('supplier')->findOrFail($purchase->id);
 
             if ($purchase->isCancelled()) {
@@ -233,6 +235,10 @@ class Purchases
 
             if ($session) {
                 Cash::record($session, 'expense', $method, -$amount, "Pago a proveedor {$purchase->code} · {$purchase->supplier?->name}", $payment);
+            } elseif ($account) {
+                $movement = Treasury::move($account, 'egreso', $amount, "Pago a proveedor {$purchase->code} · {$purchase->supplier?->name}",
+                    ['origin' => 'compra', 'reference' => $reference, 'source' => $payment]);
+                $payment->update(['finance_account_id' => $account->id, 'finance_movement_id' => $movement->id]);
             }
 
             $purchase->update([

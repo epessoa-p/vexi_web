@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -130,6 +131,31 @@ class Consultation extends Model
     public function isOpen(): bool
     {
         return $this->status === 'in_progress';
+    }
+
+    /**
+     * Revisiones que tocaban hasta hoy (§14.1) y siguen sin resolver: el
+     * paciente no volvió a consulta ni tiene una cita agendada desde entonces.
+     * Las de hace más de 30 días se consideran historia, no alerta.
+     */
+    public function scopeReviewDue(Builder $query): Builder
+    {
+        $table = $this->getTable();
+
+        return $query->where("{$table}.status", 'finished')
+            ->whereNotNull("{$table}.next_review_at")
+            ->whereBetween("{$table}.next_review_at", [
+                now()->subDays(\App\Support\Alerts::REVIEW_LOOKBACK_DAYS)->toDateString(),
+                now()->toDateString(),
+            ])
+            ->whereNotExists(fn ($q) => $q->from('consultations as later')
+                ->whereColumn('later.pet_id', "{$table}.pet_id")
+                ->whereColumn('later.started_at', '>', "{$table}.started_at")
+                ->whereNull('later.deleted_at'))
+            ->whereNotExists(fn ($q) => $q->from('appointments')
+                ->whereColumn('appointments.pet_id', "{$table}.pet_id")
+                ->whereColumn('appointments.starts_at', '>', "{$table}.started_at")
+                ->whereNotIn('appointments.status', ['cancelled', 'no_show']));
     }
 
     public function getStatusLabelAttribute(): string

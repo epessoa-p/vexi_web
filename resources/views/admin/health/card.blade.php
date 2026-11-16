@@ -1,5 +1,5 @@
 @php
-    $logo = $company?->logo ? asset('storage/' . $company->logo) : null;
+    $logo = $company?->logo_url ?? asset(\App\Models\Company::DEFAULT_LOGO);
 @endphp
 <!DOCTYPE html>
 <html lang="es">

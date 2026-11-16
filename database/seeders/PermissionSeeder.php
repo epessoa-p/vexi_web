@@ -45,7 +45,15 @@ class PermissionSeeder extends Seeder
             // sales.edit = anular y devolver; sales.create también registra abonos.
             'sales' => ['label' => 'Ventas', 'article' => 'las ventas, cobros y cuentas por cobrar', 'actions' => ['view', 'create', 'edit']],
             'cash' => ['label' => 'Caja', 'article' => 'la apertura, movimientos y cierre de caja', 'actions' => ['view', 'create']],
-            'expenses' => ['label' => 'Gastos', 'article' => 'los gastos'],
+            // Gastos: con 'caja' o 'finanzas'. No se editan: delete = anular. edit = categorías de gasto.
+            'expenses' => ['label' => 'Gastos', 'article' => 'los gastos y sus categorías'],
+            // Dependen del módulo 'finanzas'. Las cuentas de la tesorería y su extracto.
+            'accounts' => ['label' => 'Cuentas', 'article' => 'las cuentas (banco, caja chica, capital…)'],
+            'account_movements' => ['label' => 'Movimientos de cuentas', 'article' => 'los ingresos, egresos y transferencias entre cuentas', 'actions' => ['create', 'delete']],
+            // Dependen del módulo 'comisiones'. commissions.create = liquidar (pagar); edit = anular una liquidación.
+            // Cada profesional ve lo suyo en «Mis comisiones» sin estos permisos.
+            'commissions' => ['label' => 'Comisiones', 'article' => 'las comisiones del personal y sus liquidaciones', 'actions' => ['view', 'create', 'edit']],
+            'commission_rules' => ['label' => 'Reglas de comisión', 'article' => 'las reglas de comisión'],
             // Dependen del módulo 'compras'. purchases.edit = recibir, pagar, cerrar y anular.
             'suppliers' => ['label' => 'Proveedores', 'article' => 'los proveedores'],
             'purchases' => ['label' => 'Compras', 'article' => 'las compras, recepciones y pagos a proveedores', 'actions' => ['view', 'create', 'edit']],

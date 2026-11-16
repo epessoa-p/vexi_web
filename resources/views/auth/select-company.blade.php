@@ -6,8 +6,8 @@
 <div class="auth-container">
     <div class="auth-card">
         <div class="auth-header">
-            <div class="logo"><i class="bi bi-building"></i></div>
-            <h1>Selecciona una Empresa</h1>
+            <img src="{{ asset('images/brand/vexi-mark.png') }}" alt="Vexi" class="auth-logo auth-logo-mark">
+            <h1>Selecciona una veterinaria</h1>
             <p>Perteneces a múltiples empresas</p>
         </div>
 

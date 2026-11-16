@@ -46,6 +46,19 @@
         margin: 0 auto 1.1rem;
     }
 
+    // Logo de Vexi (recursos/logo.webp): completo en el login, solo el dibujo al elegir veterinaria.
+    .auth-logo {
+        display: block;
+        width: 11rem;
+        max-width: 70%;
+        height: auto;
+        margin: 0 auto 0.75rem;
+    }
+
+    .auth-logo-mark {
+        width: 5rem;
+    }
+
     .auth-header h1 {
         font-size: 1.7rem;
         font-weight: 700;

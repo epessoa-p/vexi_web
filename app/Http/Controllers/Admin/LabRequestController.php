@@ -9,11 +9,15 @@ use App\Models\LabAttachment;
 use App\Models\LabRequest;
 use App\Models\LabStudyType;
 use App\Models\Pet;
+use App\Support\Notifier;
 use App\Support\Staff;
 use App\Support\Tenancy;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -57,6 +61,16 @@ class LabRequestController extends Controller
     /** Una solicitud por cada estudio elegido, cada una con su propio seguimiento. */
     public function store()
     {
+        $created = $this->createRequests();
+
+        return $created->count() === 1
+            ? redirect()->route('lab.show', $created->first())->with('success', 'Estudio solicitado.')
+            : redirect()->route('lab.index', ['pet_id' => $created->first()->pet_id])->with('success', "{$created->count()} estudios solicitados.");
+    }
+
+    /** @return Collection<int, LabRequest> */
+    protected function createRequests(): Collection
+    {
         $companyId = app(Tenancy::class)->id();
 
         $validated = request()->validate([
@@ -80,7 +94,7 @@ class LabRequestController extends Controller
 
         $this->ensureProfessional($validated['requested_by'] ?? null, 'requested_by');
 
-        $created = DB::transaction(fn () => collect($validated['study_types'])->unique()->map(fn ($typeId) => LabRequest::create([
+        return DB::transaction(fn () => collect($validated['study_types'])->unique()->map(fn ($typeId) => LabRequest::create([
             'pet_id' => $validated['pet_id'],
             'consultation_id' => $validated['consultation_id'] ?? null,
             'lab_study_type_id' => $typeId,
@@ -91,10 +105,6 @@ class LabRequestController extends Controller
             'external_lab' => $validated['external_lab'] ?? null,
             'notes' => $validated['notes'] ?? null,
         ])));
-
-        return $created->count() === 1
-            ? redirect()->route('lab.show', $created->first())->with('success', 'Estudio solicitado.')
-            : redirect()->route('lab.index', ['pet_id' => $validated['pet_id']])->with('success', "{$created->count()} estudios solicitados.");
     }
 
     public function show(LabRequest $labRequest)
@@ -106,14 +116,28 @@ class LabRequestController extends Controller
             'labRequest' => $labRequest,
             'professionals' => Staff::professionals(app(Tenancy::class)->company()),
             // Al primer registro, las filas salen de los parámetros del estudio.
-            'rows' => $labRequest->results->isNotEmpty()
-                ? $labRequest->results->map->only(['name', 'value', 'unit', 'reference_min', 'reference_max', 'reference_text'])->values()->all()
-                : $labRequest->studyType->parameters->map(fn ($p) => $p->only(['name', 'unit', 'reference_min', 'reference_max', 'reference_text']) + ['value' => null])->values()->all(),
+            'rows' => $this->resultRows($labRequest),
         ]);
+    }
+
+    /** Filas para cargar resultados: las guardadas o, al primer registro, los parámetros del estudio. */
+    protected function resultRows(LabRequest $labRequest): array
+    {
+        return $labRequest->results->isNotEmpty()
+            ? $labRequest->results->map->only(['name', 'value', 'unit', 'reference_min', 'reference_max', 'reference_text'])->values()->all()
+            : ($labRequest->studyType?->parameters ?? collect())->map(fn ($p) => $p->only(['name', 'unit', 'reference_min', 'reference_max', 'reference_text']) + ['value' => null])->values()->all();
     }
 
     /** Guarda el borrador de resultados; con `finish` además completa el estudio. */
     public function saveResults(LabRequest $labRequest)
+    {
+        $finishing = $this->writeResults($labRequest);
+
+        return redirect()->route('lab.show', $labRequest)->with('success', $finishing ? 'Estudio completado.' : 'Resultados guardados.');
+    }
+
+    /** Valida y guarda los resultados; devuelve si además se completó. */
+    protected function writeResults(LabRequest $labRequest): bool
     {
         $this->ensureEditable($labRequest);
 
@@ -165,7 +189,11 @@ class LabRequestController extends Controller
             $finishing ? $labRequest->transition('complete') : $labRequest->save();
         });
 
-        return redirect()->route('lab.show', $labRequest)->with('success', $finishing ? 'Estudio completado.' : 'Resultados guardados.');
+        if ($finishing && $labRequest->status === 'completed') {
+            Notifier::labCompleted($labRequest);
+        }
+
+        return $finishing;
     }
 
     /** En proceso, entregado o anulado. */
@@ -186,6 +214,13 @@ class LabRequestController extends Controller
 
     public function storeAttachment(LabRequest $labRequest)
     {
+        $this->attachFiles($labRequest);
+
+        return back()->with('success', 'Archivos adjuntados.');
+    }
+
+    protected function attachFiles(LabRequest $labRequest): void
+    {
         $this->ensureEditable($labRequest);
 
         $validated = request()->validate([
@@ -202,8 +237,6 @@ class LabRequestController extends Controller
                 'uploaded_by' => auth()->id(),
             ]);
         }
-
-        return back()->with('success', 'Archivos adjuntados.');
     }
 
     /** Sirve un archivo del disco privado; el binding ya acota a la veterinaria activa. */
@@ -236,6 +269,28 @@ class LabRequestController extends Controller
         $labRequest->load(['pet.client', 'pet.species', 'pet.breed', 'studyType', 'requester', 'responsible', 'results', 'attachments']);
 
         return view('admin.lab.report', ['labRequest' => $labRequest, 'company' => app(Tenancy::class)->company()]);
+    }
+
+    /** El informe en PDF, para enviarlo al propietario. */
+    public function reportPdf(LabRequest $labRequest)
+    {
+        abort_unless(in_array($labRequest->status, ['completed', 'delivered'], true), 404);
+
+        return $this->renderReportPdf($labRequest)->download($this->reportFileName($labRequest));
+    }
+
+    protected function renderReportPdf(LabRequest $labRequest): \Barryvdh\DomPDF\PDF
+    {
+        $labRequest->load(['pet.client', 'pet.species', 'pet.breed', 'studyType', 'requester', 'responsible', 'results', 'attachments']);
+
+        return Pdf::loadView('admin.lab.report-pdf', ['labRequest' => $labRequest, 'company' => app(Tenancy::class)->company()])
+            ->setPaper('a4')->setOption('isFontSubsettingEnabled', true);
+    }
+
+    /** «Informe-L-000012-Hemograma-Nube.pdf» */
+    protected function reportFileName(LabRequest $labRequest): string
+    {
+        return 'Informe-' . $labRequest->code . '-' . Str::slug(($labRequest->studyType?->name ?? 'estudio') . ' ' . ($labRequest->pet?->name ?? '')) . '.pdf';
     }
 
     /** Consultas de una mascota, para relacionar la solicitud (JSON). */

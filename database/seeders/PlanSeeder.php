@@ -36,7 +36,7 @@ class PlanSeeder extends Seeder
                 'max_products' => 500,
                 'features' => [
                     'agenda', 'consultas', 'vacunas', 'laboratorio', 'inventario',
-                    'compras', 'pos', 'caja', 'estadisticas', 'recordatorios',
+                    'compras', 'pos', 'caja', 'finanzas', 'comisiones', 'estadisticas', 'recordatorios',
                 ],
                 'sort_order' => 2,
                 'active' => true,

@@ -7,6 +7,8 @@ use Illuminate\Foundation\Configuration\Middleware;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        apiPrefix: 'api',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -27,7 +29,17 @@ return Application::configure(basePath: dirname(__DIR__))
             prepend: \App\Http\Middleware\SetTenant::class,
         );
 
+        // API: la empresa sale del header X-Company-Id, y también antes del binding.
+        $middleware->prependToPriorityList(
+            before: \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            prepend: \App\Http\Middleware\Api\ResolveCompany::class,
+        );
+
         $middleware->alias([
+            'api.tenant' => \App\Http\Middleware\Api\ResolveCompany::class,
+            'api.subscription' => \App\Http\Middleware\Api\EnsureSubscription::class,
+            'api.plan' => \App\Http\Middleware\Api\RequirePlan::class,
+            'api.permission' => \App\Http\Middleware\Api\RequirePermission::class,
             'set-tenant' => \App\Http\Middleware\SetTenant::class,
             'subscription' => \App\Http\Middleware\EnsureSubscriptionActive::class,
             'plan' => \App\Http\Middleware\CheckPlanModule::class,
@@ -38,5 +50,6 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // La API siempre responde JSON, aunque el cliente olvide el Accept.
+        $exceptions->shouldRenderJsonWhen(fn ($request) => $request->is('api/*') || $request->expectsJson());
     })->create();

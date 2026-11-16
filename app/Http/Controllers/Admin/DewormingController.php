@@ -41,21 +41,7 @@ class DewormingController extends Controller
         $pet = Pet::findOrFail(request('pet_id'));
         $data = $this->validateDeworming($pet);
 
-        DB::transaction(function () use ($pet, $data) {
-            $deworming = Deworming::create($data + [
-                'pet_id' => $pet->id,
-                'created_by' => auth()->id(),
-            ]);
-
-            // Con producto del inventario, sale una unidad (ya se aplicó: admite faltante).
-            if ($deworming->inventoryProduct && app(Tenancy::class)->company()?->planAllows('inventario')) {
-                Stock::consume($deworming->inventoryProduct, Stock::defaultBranch(), 1, 'deworming', [
-                    'source' => $deworming,
-                    'allow_negative' => true,
-                    'notes' => "{$pet->name} · desparasitación {$deworming->type_label}",
-                ]);
-            }
-        });
+        $this->createDeworming($pet, $data);
 
         return redirect()->route('pets.show', ['pet' => $pet, 'tab' => 'health'])->with('success', 'Desparasitación registrada.');
     }
@@ -81,12 +67,40 @@ class DewormingController extends Controller
     {
         $petId = $deworming->pet_id;
 
+        $this->deleteDeworming($deworming);
+
+        return redirect()->route('pets.show', ['pet' => $petId, 'tab' => 'health'])->with('success', 'Registro de desparasitación eliminado.');
+    }
+
+    /** @param array<string, mixed> $data */
+    protected function createDeworming(Pet $pet, array $data): Deworming
+    {
+        return DB::transaction(function () use ($pet, $data) {
+            $deworming = Deworming::create($data + [
+                'pet_id' => $pet->id,
+                'created_by' => auth()->id(),
+            ]);
+
+            // Con producto del inventario, sale una unidad (ya se aplicó: admite faltante).
+            if ($deworming->inventoryProduct && app(Tenancy::class)->company()?->planAllows('inventario')) {
+                Stock::consume($deworming->inventoryProduct, Stock::defaultBranch(), 1, 'deworming', [
+                    'source' => $deworming,
+                    'allow_negative' => true,
+                    'notes' => "{$pet->name} · desparasitación {$deworming->type_label}",
+                ]);
+            }
+
+            return $deworming;
+        });
+    }
+
+    /** El producto descontado vuelve al stock con un movimiento de anulación. */
+    protected function deleteDeworming(Deworming $deworming): void
+    {
         DB::transaction(function () use ($deworming) {
             Stock::reverse($deworming, 'Registro de desparasitación eliminado');
             $deworming->delete();
         });
-
-        return redirect()->route('pets.show', ['pet' => $petId, 'tab' => 'health'])->with('success', 'Registro de desparasitación eliminado.');
     }
 
     /** @return array<string, mixed> */
@@ -140,7 +154,9 @@ class DewormingController extends Controller
             $validated['product'] = Product::find($validated['product_id'])->label;
         }
 
-        if (empty($validated['next_due_at']) && ! request()->boolean('no_next_due')) {
+        if (request()->boolean('no_next_due')) {
+            $validated['next_due_at'] = null; // al editar, también borra la que tenía
+        } elseif (empty($validated['next_due_at'])) {
             $validated['next_due_at'] = Carbon::parse($validated['applied_at'])->addDays(Deworming::defaultIntervalDays($validated['type']));
         }
 

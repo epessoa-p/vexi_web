@@ -21,7 +21,7 @@ class SaleItem extends Model
     ];
 
     protected $fillable = [
-        'company_id', 'sale_id', 'type', 'product_id', 'service_id', 'consultation_id', 'lab_request_id', 'hospitalization_id', 'description',
+        'company_id', 'sale_id', 'type', 'product_id', 'service_id', 'consultation_id', 'lab_request_id', 'hospitalization_id', 'professional_id', 'description',
         'quantity', 'unit_price', 'discount', 'total', 'returned_quantity', 'affects_stock',
     ];
 
@@ -63,5 +63,10 @@ class SaleItem extends Model
     public function netUnitPrice(): float
     {
         return (float) $this->quantity > 0 ? round((float) $this->total / (float) $this->quantity, 4) : 0;
+    }
+    /** Quien atendió (comisiones). */
+    public function professional(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'professional_id');
     }
 }

@@ -7,11 +7,13 @@ use App\Models\Branch;
 use App\Models\PaymentMethod;
 use App\Models\Sale;
 use App\Support\Cash;
+use App\Support\Notifier;
 use App\Support\Sales;
 use App\Support\Staff;
 use App\Support\Tenancy;
 use Carbon\Carbon;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Gestión de ventas (§9.2): listado, detalle, comprobante, anulación, devolución y abonos. */
 class SaleController extends Controller
@@ -70,22 +72,35 @@ class SaleController extends Controller
     /** Abono a una venta con saldo (§9.5). */
     public function addPayment(Sale $sale)
     {
+        $this->collectPayment($sale);
+
+        return back()->with('success', 'Abono registrado.');
+    }
+
+    /**
+     * Valida y registra un abono a la venta (también desde la app).
+     *
+     * @return float el monto abonado
+     */
+    protected function collectPayment(Sale $sale): float
+    {
         $validated = request()->validate([
-            'payment_method_id' => ['required', Rule::exists('payment_methods', 'id')->where('company_id', app(Tenancy::class)->id())],
+            'payment_method_id' => ['required', Rule::exists('payment_methods', 'id')->where('company_id', app(Tenancy::class)->id())->where('active', true)],
             'amount' => 'required|numeric|min:0.01|max:9999999',
             'reference' => 'nullable|string|max:80',
             'cash_session_id' => ['nullable', 'integer'],
-        ], [], ['amount' => 'monto']);
+        ], [], ['amount' => 'monto', 'payment_method_id' => 'método de pago']);
 
         $method = PaymentMethod::findOrFail($validated['payment_method_id']);
         if ($method->requires_reference && empty($validated['reference'])) {
-            return back()->withErrors(['reference' => "El pago con {$method->name} necesita un número de referencia."]);
+            throw ValidationException::withMessages(['reference' => "El pago con {$method->name} necesita un número de referencia."]);
         }
 
-        Sales::addPayment($sale, $method, (float) $validated['amount'], $validated['reference'] ?? null,
-            Cash::sessionFor($validated['cash_session_id'] ?? null));
+        $amount = round((float) $validated['amount'], 2);
+        Sales::addPayment($sale, $method, $amount, $validated['reference'] ?? null, Cash::sessionFor($validated['cash_session_id'] ?? null));
+        Notifier::paymentReceived($sale, $amount);
 
-        return back()->with('success', 'Abono registrado.');
+        return $amount;
     }
 
     public function returnItems(Sale $sale)
@@ -117,14 +132,17 @@ class SaleController extends Controller
             'cash_session_id' => ['nullable', 'integer'],
         ], [], ['cancel_reason' => 'motivo de anulación']);
 
-        Sales::cancel(
+        $adjusted = Sales::cancel(
             $sale,
             $validated['cancel_reason'],
             ! empty($validated['payment_method_id']) ? PaymentMethod::find($validated['payment_method_id']) : null,
             $this->optionalSession($validated),
         );
 
-        return back()->with('success', "Venta {$sale->code} anulada.");
+        // Comisiones ya pagadas: quedan y se descuentan solas en la próxima liquidación.
+        return back()->with('success', "Venta {$sale->code} anulada." . ($adjusted
+            ? " {$adjusted} " . ($adjusted === 1 ? 'comisión ya liquidada se descontará' : 'comisiones ya liquidadas se descontarán') . ' en la próxima liquidación.'
+            : ''));
     }
 
     /** Caja elegida para el reembolso (Sales exige una si hay dinero que devolver). */

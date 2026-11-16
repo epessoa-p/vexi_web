@@ -115,7 +115,8 @@ class ReportData
 
     private static function expenseQuery(CarbonInterface $from, CarbonInterface $to, ?int $branchId): Builder
     {
-        return Expense::query()
+        // Los gastos anulados no cuentan.
+        return Expense::query()->valid()
             ->whereDate('expenses.spent_at', '>=', $from->toDateString())
             ->whereDate('expenses.spent_at', '<=', $to->toDateString())
             ->when($branchId, fn ($q) => $q->where('expenses.branch_id', $branchId));

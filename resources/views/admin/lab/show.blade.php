@@ -38,6 +38,7 @@
             @endif
             @if(in_array($l->status, ['completed', 'delivered'], true))
                 <a href="{{ route('lab.report', $l) }}" target="_blank" class="btn btn-outline-primary"><i class="bi bi-printer"></i> Informe</a>
+                <a href="{{ route('lab.report.pdf', $l) }}" class="btn btn-outline-primary"><i class="bi bi-file-earmark-pdf"></i> Descargar PDF</a>
             @endif
             @if($tenantCompany?->planAllows('pos'))
                 @if($l->sale_id && $can('sales.view'))
