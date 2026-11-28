@@ -88,6 +88,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/{notification}/abrir', [NotificationController::class, 'open'])->name('open');
     });
 
+    // Manual de usuario a la medida de cada cargo (App\Support\Manual).
+    Route::get('/manual', [\App\Http\Controllers\ManualController::class, 'index'])->name('manual.index');
+
     // Perfil profesional propio: matrícula, especialidad y firma para las recetas.
     Route::get('/mi-perfil-profesional', [ProfessionalProfileController::class, 'edit'])->name('profile.professional');
     Route::put('/mi-perfil-profesional', [ProfessionalProfileController::class, 'update'])->name('profile.professional.update');

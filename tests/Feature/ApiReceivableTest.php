@@ -177,4 +177,56 @@ class ApiReceivableTest extends TestCase
         $this->api($vet)->getJson('/api/v1/home')->assertOk()->assertJsonPath('finance', null);
         $this->api($vet)->getJson('/api/v1/reports/summary')->assertForbidden();
     }
+
+    public function test_reportes_en_la_app_respetan_permisos_y_plan(): void
+    {
+        $client = Client::factory()->create(['company_id' => $this->company->id]);
+        $service = Service::factory()->create(['company_id' => $this->company->id, 'name' => 'Consulta general']);
+        $this->sale(300, 300, service: $service);
+        $this->sale(200, 80, $client);
+
+        // Plan sin consultas ni inventario: solo los reportes de dinero.
+        $this->api()->getJson('/api/v1/reports')->assertOk()
+            ->assertJsonPath('sections.*.key', ['resumen', 'finanzas', 'ventas']);
+
+        $this->api()->getJson('/api/v1/reports/finanzas')->assertOk()
+            ->assertJsonPath('section', 'finanzas')
+            ->assertJsonPath('period.preset', 'this_month')
+            ->assertJsonPath('totals.income', 380)
+            ->assertJsonPath('receivable', 120)
+            ->assertJsonPath('debtors.0.value', 120)
+            ->assertJsonPath('payable', null);
+
+        $this->api()->getJson('/api/v1/reports/ventas?preset=last_30')->assertOk()
+            ->assertJsonPath('period.preset', 'last_30')
+            ->assertJsonPath('count', 2)
+            ->assertJsonPath('total', 500)
+            ->assertJsonPath('services.0.label', 'Consulta general');
+
+        $this->api()->getJson('/api/v1/reports/resumen')->assertOk()->assertJsonPath('sales.count', 2);
+        $this->api()->getJson('/api/v1/reports/clinica')->assertForbidden()->assertJsonPath('code', 'report_forbidden');
+        $this->api()->getJson('/api/v1/reports/otro')->assertNotFound();
+
+        // Con consultas e inventario en el plan, quien solo tiene reports.view ve
+        // Clínica e Inventario, sin dinero.
+        $subscription = $this->company->subscription;
+        $subscription->plan->update(['features' => ['pos', 'caja', 'estadisticas', 'consultas', 'inventario']]);
+        $vet = $this->userInCompany($this->company, ['reports.view'], 'vet');
+
+        $this->api($vet)->getJson('/api/v1/reports')->assertOk()
+            ->assertJsonPath('sections.*.key', ['clinica', 'inventario']);
+        $this->api($vet)->getJson('/api/v1/reports/clinica')->assertOk()
+            ->assertJsonPath('count', 0)
+            ->assertJsonPath('vaccines', null)
+            ->assertJsonPath('hospital', null);
+        $this->api($vet)->getJson('/api/v1/reports/inventario')->assertOk()
+            ->assertJsonPath('with_value', false)
+            ->assertJsonPath('cost', null)
+            ->assertJsonPath('by_product', null);
+        $this->api($vet)->getJson('/api/v1/reports/finanzas')->assertForbidden();
+
+        // Sin ningún permiso de reportes no hay reportes.
+        $nadie = $this->userInCompany($this->company, ['sales.view'], 'caja');
+        $this->api($nadie)->getJson('/api/v1/reports')->assertForbidden()->assertJsonPath('code', 'permission_denied');
+    }
 }

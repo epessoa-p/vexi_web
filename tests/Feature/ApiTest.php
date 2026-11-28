@@ -89,6 +89,8 @@ class ApiTest extends TestCase
         $this->api()->getJson('/api/v1/me')
             ->assertOk()
             ->assertJsonPath('company.id', $this->company->id)
+            ->assertJsonPath('company.timezone', 'America/La_Paz')
+            ->assertJsonPath('company.utc_offset', -240)
             ->assertJsonPath('plan.name', 'Pro')
             ->assertJsonPath('plan.features', ['agenda', 'consultas', 'vacunas', 'hospitalizacion', 'inventario'])
             ->assertJsonPath('subscription.status', 'active')
@@ -96,6 +98,21 @@ class ApiTest extends TestCase
             ->assertJsonFragment(['permissions' => self::VET]);
     }
 
+    public function test_la_hora_es_la_del_pais_de_cada_veterinaria(): void
+    {
+        // Sin indicar país, la veterinaria queda en Bolivia.
+        $nueva = \App\Models\Company::create(['name' => 'Vet Nueva', 'slug' => 'vet-nueva-'.uniqid()]);
+        $this->assertSame('BO', $nueva->fresh()->country);
+        $this->assertSame('America/La_Paz', $nueva->fresh()->timezone);
+
+        // Una de México: el perfil trae su zona y su desfase, y las horas van en su hora local.
+        $this->company->update(['country' => 'MX', 'timezone' => 'America/Mexico_City']);
+        $this->api()->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('company.timezone', 'America/Mexico_City')
+            ->assertJsonPath('company.utc_offset', now('America/Mexico_City')->utcOffset());
+        $this->assertSame('America/Mexico_City', date_default_timezone_get());
+    }
     public function test_sin_token_401_y_sin_veterinaria_409(): void
     {
         $this->getJson('/api/v1/home')->assertUnauthorized();

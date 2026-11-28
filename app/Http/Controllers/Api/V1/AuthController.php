@@ -96,6 +96,8 @@ class AuthController extends Controller
                 'currency' => $company->currency,
                 'currency_symbol' => Money::symbol($company),
                 'timezone' => $company->timezone,
+                // Minutos respecto de UTC ahora mismo: la app muestra la hora de la veterinaria, no la del teléfono.
+                'utc_offset' => now($company->timezone ?: config('vexi.default_timezone'))->utcOffset(),
                 'tax_id_label' => $company->tax_id_label,
                 'phone' => $company->phone,
                 'address' => $company->address,

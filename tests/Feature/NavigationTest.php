@@ -57,7 +57,10 @@ class NavigationTest extends TestCase
             ->assertSee('Médica veterinaria')
             ->assertSee('Paula Rojas')
             ->assertDontSee('Overview')
-            ->assertDontSee('Al día');
+            ->assertDontSee('Al día')
+            // ☰ en la computadora (oculta la barra lateral) y en el celular (abre el panel).
+            ->assertSee('id="sidebarToggle"', false)
+            ->assertSee('data-bs-target="#appSidebarMobile"', false);
     }
     public function test_el_logo_de_vexi_aparece_en_el_login_y_cuando_la_veterinaria_no_subio_el_suyo(): void
     {

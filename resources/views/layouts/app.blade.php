@@ -20,12 +20,12 @@
     $navMenu = \App\Support\Navigation::for($authUser, $currentCompany);
 @endphp
 
+{{-- Antes de pintar: si el usuario ocultó el menú lateral, que no aparezca y desaparezca. --}}
+<script>try { if (localStorage.getItem('vexi.nav.collapsed') === '1') document.documentElement.classList.add('sidebar-collapsed'); } catch (e) {}</script>
+
 <div class="app-shell d-flex">
-    <aside class="app-sidebar">
+    <aside class="app-sidebar" id="appSidebar">
         <div class="sidebar-brand">
-            <button class="btn btn-link p-0 me-2 d-lg-none text-dark" type="button" data-bs-toggle="offcanvas" data-bs-target="#appSidebarMobile" aria-controls="appSidebarMobile">
-                <i class="bi bi-list fs-4"></i>
-            </button>
             @include('layouts.partials.brand', ['company' => $currentCompany])
         </div>
 
@@ -36,7 +36,11 @@
         <nav class="navbar navbar-expand-lg app-topbar mb-4">
             <div class="container-fluid px-0">
                 <div class="d-flex align-items-center gap-3">
-                    <button class="btn btn-icon d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#appSidebarMobile" aria-controls="appSidebarMobile">
+                    {{-- Menú: en el celular abre el panel lateral; en la computadora oculta o muestra la barra lateral. --}}
+                    <button class="btn btn-icon d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#appSidebarMobile" aria-controls="appSidebarMobile" aria-label="Abrir menú">
+                        <i class="bi bi-list"></i>
+                    </button>
+                    <button class="btn btn-icon d-none d-lg-grid" type="button" id="sidebarToggle" aria-controls="appSidebar" aria-expanded="true" aria-label="Ocultar menú" title="Ocultar menú">
                         <i class="bi bi-list"></i>
                     </button>
                     {{-- Quién está conectado: su cargo (ficha de Personal) o su rol, y su nombre. --}}
@@ -123,6 +127,12 @@
                 </div>
 
                 <div class="d-flex align-items-center gap-2">
+                    {{-- Ayuda: abre el manual en el tema de esta pantalla (si tiene uno). --}}
+                    @php $helpAnchor = \App\Support\Manual::anchorFor($navMenu); @endphp
+                    <a class="btn btn-icon" id="helpButton" href="{{ route('manual.index') }}{{ $helpAnchor ? '#'.$helpAnchor : '' }}"
+                       title="{{ $helpAnchor ? 'Ayuda de esta pantalla' : 'Manual de usuario' }}" aria-label="{{ $helpAnchor ? 'Ayuda de esta pantalla' : 'Manual de usuario' }}">
+                        <i class="bi bi-question-circle"></i>
+                    </a>
                     @if($currentCompany)
                         @include("layouts.partials.bell")
                     @endif
@@ -247,6 +257,29 @@
         document.addEventListener('hide.bs.collapse', (event) => remember(event, false));
 
         document.querySelector('.app-sidebar .app-link.active')?.scrollIntoView({ block: 'nearest' });
+    })();
+
+    // Botón ☰ en la computadora: oculta o muestra la barra lateral y lo recuerda.
+    (function () {
+        const KEY = 'vexi.nav.collapsed';
+        const root = document.documentElement;
+        const button = document.getElementById('sidebarToggle');
+        if (!button) return;
+
+        const sync = () => {
+            const collapsed = root.classList.contains('sidebar-collapsed');
+            const label = collapsed ? 'Mostrar menú' : 'Ocultar menú';
+            button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            button.setAttribute('aria-label', label);
+            button.title = label;
+        };
+
+        button.addEventListener('click', () => {
+            const collapsed = root.classList.toggle('sidebar-collapsed');
+            try { localStorage.setItem(KEY, collapsed ? '1' : '0'); } catch (e) {}
+            sync();
+        });
+        sync();
     })();
 </script>
 

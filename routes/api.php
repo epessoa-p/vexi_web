@@ -43,6 +43,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
             Route::put('/me/password', [AuthController::class, 'password']);
             Route::post('/auth/logout', [AuthController::class, 'logout']);
+            // Manual de usuario: solo lo que el cargo y el plan permiten.
+            Route::get('/manual', \App\Http\Controllers\Api\V1\ManualController::class);
         });
 
         Route::middleware(['api.tenant', 'api.subscription'])->group(function () {
@@ -209,6 +211,11 @@ Route::prefix('v1')->group(function () {
 
             // Resumen para el dueño: Reportes › Resumen de la web (pide además el módulo de ventas).
             Route::get('/reports/summary', [ReportController::class, 'overview'])->middleware(['api.plan:estadisticas', 'api.permission:reports.finance']);
+            // Reportes: cada pantalla revisa además su propio permiso y módulo (como en la web).
+            Route::middleware(['api.plan:estadisticas', 'api.permission:reports.view,reports.finance'])->group(function () {
+                Route::get('/reports', [ReportController::class, 'available']);
+                Route::get('/reports/{section}', [ReportController::class, 'show'])->where('section', '[a-z]+');
+            });
         });
     });
 });

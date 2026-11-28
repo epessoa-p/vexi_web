@@ -400,6 +400,13 @@ $main-padding-top: 0.9rem;
     }
 }
 
+// Menú lateral oculto con el botón ☰ (solo en computadora; en el celular ya va en el panel).
+@media (min-width: 992px) {
+    .sidebar-collapsed .app-sidebar {
+        display: none;
+    }
+}
+
 // Hijos flexibles que deben poder recortar su texto (… al final).
 .min-w-0 {
     min-width: 0;

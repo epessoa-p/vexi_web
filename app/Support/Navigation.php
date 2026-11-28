@@ -31,7 +31,7 @@ final class Navigation
 
     /**
      * @return array<int, array{key: string, label: string, icon: string, color: string, active: bool,
-     *                          items: array<int, array{label: string, icon: string, url: string, active: bool}>}>
+     *                          items: array<int, array{label: string, icon: string, route: string, url: string, active: bool}>}>
      */
     public static function for(User $user, ?Company $company): array
     {
@@ -50,6 +50,8 @@ final class Navigation
             'principal' => [
                 ['Dashboard', 'bi-house', 'dashboard', ['dashboard'], true],
                 ['Reportes', 'bi-bar-chart-line', 'reports.index', ['reports.*'], $tenant && ($can('reports.view') || $can('reports.finance')) && $module('estadisticas')],
+                // Manual de usuario: arma sus temas con este mismo menú (App\Support\Manual).
+                ['Manual de usuario', 'bi-book', 'manual.index', ['manual.*'], true],
             ],
             'clinica' => [
                 ['Agenda', 'bi-calendar-week', 'appointments.index', ['appointments.*'], $use('appointments.view', 'agenda')],
@@ -116,7 +118,7 @@ final class Navigation
             $links = [];
             foreach ($items[$key] as [$text, $linkIcon, $route, $patterns, $allowed]) {
                 if ($allowed) {
-                    $links[] = ['label' => $text, 'icon' => $linkIcon, 'url' => route($route), 'active' => request()->routeIs(...$patterns)];
+                    $links[] = ['label' => $text, 'icon' => $linkIcon, 'route' => $route, 'url' => route($route), 'active' => request()->routeIs(...$patterns)];
                 }
             }
 
