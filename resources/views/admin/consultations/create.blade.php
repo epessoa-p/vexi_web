@@ -19,7 +19,7 @@
             <div class="row g-3 mt-1">
                 <div class="col-md-6">
                     <label class="form-label">Profesional</label>
-                    <select name="veterinarian_id" class="form-select">
+                    <select data-search name="veterinarian_id" class="form-select">
                         @foreach($professionals as $professional)
                             <option value="{{ $professional->id }}" @selected((string) old('veterinarian_id', auth()->id()) === (string) $professional->id)>
                                 {{ $professional->name }}{{ $professional->role_name ? " — {$professional->role_name}" : '' }}

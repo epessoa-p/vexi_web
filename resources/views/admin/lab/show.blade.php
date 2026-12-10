@@ -88,7 +88,7 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">Profesional responsable</label>
-                                    <select name="responsible_id" class="form-select @error('responsible_id') is-invalid @enderror">
+                                    <select data-search name="responsible_id" class="form-select @error('responsible_id') is-invalid @enderror">
                                         @foreach($professionals as $professional)
                                             <option value="{{ $professional->id }}" @selected((string) old('responsible_id', $l->responsible_id ?? auth()->id()) === (string) $professional->id)>{{ $professional->name }}</option>
                                         @endforeach

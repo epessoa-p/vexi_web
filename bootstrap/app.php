@@ -17,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // EnsureSubscriptionActive exime login, logout y selección de empresa.
         // Orden por request: auth → set-tenant → subscription → plan → permiso.
         $middleware->appendToGroup('web', [
+            // Formularios en modal: sus redirecciones vuelven como JSON. Va primero
+            // para traducir también las de la suscripción (solo lectura).
+            \App\Http\Middleware\ModalFormResponse::class,
             \App\Http\Middleware\SetTenant::class,
             \App\Http\Middleware\EnsureSubscriptionActive::class,
         ]);

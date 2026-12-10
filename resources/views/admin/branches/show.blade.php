@@ -10,7 +10,7 @@
             <p class="text-muted mb-0">Detalle general de la sucursal.</p>
         </div>
         <div class="d-flex gap-2">
-            <a href="{{ route('branches.edit', $branch) }}" class="btn btn-primary">Editar</a>
+            <a href="{{ route('branches.edit', $branch) }}" data-modal class="btn btn-primary">Editar</a>
             <a href="{{ route('branches.index') }}" class="btn btn-outline-secondary">Volver</a>
         </div>
     </div>

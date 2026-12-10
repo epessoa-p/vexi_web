@@ -37,7 +37,7 @@
         <div class="card-body row g-2 align-items-end" id="calendar-filters">
             <div class="col-md-3">
                 <label class="form-label small text-muted mb-1">Profesional</label>
-                <select name="veterinarian_id" class="form-select form-select-sm">
+                <select data-search name="veterinarian_id" class="form-select form-select-sm">
                     <option value="">Todos</option>
                     @foreach($professionals as $professional)
                         <option value="{{ $professional->id }}" @selected((string) request('veterinarian_id') === (string) $professional->id)>{{ $professional->name }}</option>
@@ -57,7 +57,7 @@
             @endif
             <div class="col-md-3">
                 <label class="form-label small text-muted mb-1">Servicio</label>
-                <select name="service_id" class="form-select form-select-sm">
+                <select data-search name="service_id" class="form-select form-select-sm">
                     <option value="">Todos</option>
                     @foreach($services as $service)
                         <option value="{{ $service->id }}">{{ $service->name }}</option>

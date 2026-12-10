@@ -9,7 +9,7 @@
             <h1 class="mb-1"><i class="bi bi-diagram-2"></i> Sucursales</h1>
             <p class="text-muted mb-0">Administra las sucursales disponibles por empresa.</p>
         </div>
-        <a href="{{ route('branches.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nueva sucursal</a>
+        <a href="{{ route('branches.create') }}" data-modal class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nueva sucursal</a>
     </div>
     <div class="card border-0 shadow-sm">
         <div class="card-body p-0">
@@ -35,7 +35,7 @@
                                 <td><span class="badge {{ $branch->active ? 'bg-success' : 'bg-secondary' }}">{{ $branch->active ? 'Activa' : 'Inactiva' }}</span></td>
                                 <td class="text-end">
                                     <a href="{{ route('branches.show', $branch) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye"></i></a>
-                                    <a href="{{ route('branches.edit', $branch) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+                                    <a href="{{ route('branches.edit', $branch) }}" data-modal data-modal-title="Editar sucursal" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
                                     <form action="{{ route('branches.destroy', $branch) }}" method="POST" class="d-inline">
                                         @csrf
                                         @method('DELETE')

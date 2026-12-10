@@ -61,7 +61,7 @@
 
                 <div class="col-md-3">
                     <label for="timezone" class="form-label">Zona horaria</label>
-                    <select id="timezone" name="timezone" class="form-select @error('timezone') is-invalid @enderror" required>
+                    <select data-search id="timezone" name="timezone" class="form-select @error('timezone') is-invalid @enderror" required>
                         @foreach(timezone_identifiers_list() as $tz)
                             <option value="{{ $tz }}" {{ $selectedTimezone === $tz ? 'selected' : '' }}>{{ $tz }}</option>
                         @endforeach
@@ -144,7 +144,8 @@
         document.getElementById('tax-id-label').textContent = option.dataset.taxLabel;
         document.getElementById('tax_id_label').value = option.dataset.taxLabel;
         document.getElementById('currency').value = option.dataset.currency;
-        document.getElementById('timezone').value = option.dataset.timezone;
+        const timezone = document.getElementById('timezone');
+        timezone.tomselect ? timezone.tomselect.setValue(option.dataset.timezone, true) : (timezone.value = option.dataset.timezone);
     });
 </script>
 @endpush

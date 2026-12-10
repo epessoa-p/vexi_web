@@ -26,7 +26,7 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label small text-muted mb-1">Proveedor</label>
-                <select name="supplier_id" class="form-select">
+                <select data-search name="supplier_id" class="form-select">
                     <option value="">Todos</option>
                     @foreach($suppliers as $supplier)
                         <option value="{{ $supplier->id }}" @selected((string) request('supplier_id') === (string) $supplier->id)>{{ $supplier->name }}</option>

@@ -20,7 +20,7 @@
         </div>
     @endif
 
-    <form action="{{ $action }}" method="POST">
+    <form action="{{ $action }}" method="POST" data-modal-form>
         @csrf
         @if($method !== 'POST') @method($method) @endif
 

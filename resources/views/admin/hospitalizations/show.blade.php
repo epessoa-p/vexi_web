@@ -96,7 +96,7 @@
                                     @if($products->isNotEmpty())
                                         <div class="col-md-8">
                                             <label class="form-label small mb-1">Producto del inventario</label>
-                                            <select name="product_id" class="form-select form-select-sm">
+                                            <select data-search name="product_id" class="form-select form-select-sm">
                                                 <option value="">No descontar del inventario</option>
                                                 @foreach($products as $product)
                                                     <option value="{{ $product->id }}" @selected((string) old('product_id') === (string) $product->id)>{{ $product->label }}</option>
@@ -329,7 +329,7 @@
                     @if($canEdit)
                         <form action="{{ route('hospitalizations.move', $h) }}" method="POST" class="d-flex gap-2 mt-3">
                             @csrf
-                            <select name="kennel_id" class="form-select form-select-sm @error('kennel_id') is-invalid @enderror">
+                            <select data-search name="kennel_id" class="form-select form-select-sm @error('kennel_id') is-invalid @enderror">
                                 <option value="">Sin asignar</option>
                                 @foreach($kennels as $kennel)
                                     <option value="{{ $kennel->id }}" @selected($h->kennel_id === $kennel->id)>{{ $kennel->name }}</option>

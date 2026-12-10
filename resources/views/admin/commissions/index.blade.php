@@ -75,7 +75,7 @@
             <form method="GET" action="{{ route('commissions.index') }}#liquidaciones" class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
                 <h6 class="fw-bold mb-0"><i class="bi bi-receipt"></i> Liquidaciones</h6>
                 <div class="d-flex gap-2">
-                    <select name="user_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <select data-search name="user_id" class="form-select form-select-sm" onchange="this.form.submit()">
                         <option value="">Todo el equipo</option>
                         @foreach($professionals as $p)
                             <option value="{{ $p->id }}" @selected((string) request('user_id') === (string) $p->id)>{{ $p->name }}</option>

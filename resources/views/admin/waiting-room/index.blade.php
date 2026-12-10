@@ -36,7 +36,7 @@
                     <div class="row g-3 mt-1">
                         <div class="col-md-4">
                             <label class="form-label">Servicio</label>
-                            <select name="service_id" class="form-select">
+                            <select data-search name="service_id" class="form-select">
                                 <option value="">Sin especificar</option>
                                 @foreach($services as $service)
                                     <option value="{{ $service->id }}" @selected((string) old('service_id') === (string) $service->id)>{{ $service->name }}</option>
@@ -45,7 +45,7 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label">Profesional</label>
-                            <select name="veterinarian_id" class="form-select">
+                            <select data-search name="veterinarian_id" class="form-select">
                                 <option value="">Asignar después</option>
                                 @foreach($professionals as $professional)
                                     <option value="{{ $professional->id }}" @selected((string) old('veterinarian_id') === (string) $professional->id)>{{ $professional->name }}</option>
@@ -91,7 +91,7 @@
                                     <form action="{{ route('waiting-room.assign', $appointment) }}" method="POST" class="flex-grow-1 m-0">
                                         @csrf
                                         @method('PATCH')
-                                        <select name="veterinarian_id" class="form-select form-select-sm" onchange="this.form.submit()" title="Profesional">
+                                        <select data-search name="veterinarian_id" class="form-select form-select-sm" onchange="this.form.submit()" title="Profesional">
                                             <option value="">Sin asignar</option>
                                             @foreach($professionals as $professional)
                                                 <option value="{{ $professional->id }}" @selected($appointment->veterinarian_id === $professional->id)>{{ $professional->name }}</option>

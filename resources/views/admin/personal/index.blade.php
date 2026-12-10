@@ -46,8 +46,17 @@
                                 <td>{{ $personal->company?->name ?? '-' }}</td>
                                 <td class="text-center">
                                     <span class="badge {{ $personal->active ? 'bg-success' : 'bg-secondary' }}">{{ $personal->active ? 'Activo' : 'Inactivo' }}</span>
+                                    @if($personal->user && in_array(\App\Support\LoginGuard::normalize($personal->user->email), $lockedEmails, true))
+                                        <span class="badge bg-danger" title="Demasiados intentos fallidos al iniciar sesión"><i class="bi bi-shield-lock"></i> Bloqueado</span>
+                                    @endif
                                 </td>
                                 <td class="text-end pe-3">
+                                    @if($personal->user && in_array(\App\Support\LoginGuard::normalize($personal->user->email), $lockedEmails, true) && auth()->user()->hasPermissionInCompany('personal.edit', $personal->company))
+                                        <form action="{{ route('personal.unlock', $personal) }}" method="POST" class="d-inline">
+                                            @csrf
+                                            <button class="btn btn-sm btn-outline-warning" title="Desbloquear acceso"><i class="bi bi-unlock"></i> Desbloquear</button>
+                                        </form>
+                                    @endif
                                     <a href="{{ route('personal.edit', $personal) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
                                     <form action="{{ route('personal.destroy', $personal) }}" method="POST" class="d-inline" onsubmit="return confirm('¿Eliminar registro de {{ addslashes($personal->full_name) }}?')">
                                         @csrf

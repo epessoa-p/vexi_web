@@ -9,7 +9,7 @@
             <h1 class="mb-1"><i class="bi bi-safe"></i> Cajas</h1>
             <p class="text-muted mb-0">Administra las cajas registradoras o fondos de la empresa.</p>
         </div>
-        <a href="{{ route('cajas.create') }}" class="btn btn-primary">
+        <a href="{{ route('cajas.create') }}" data-modal class="btn btn-primary">
             <i class="bi bi-plus-circle"></i> Nueva Caja
         </a>
     </div>
@@ -48,7 +48,7 @@
                                     <span class="badge {{ $caja->active ? 'bg-success' : 'bg-secondary' }}">{{ $caja->active ? 'Activa' : 'Inactiva' }}</span>
                                 </td>
                                 <td class="text-end pe-3">
-                                    <a href="{{ route('cajas.edit', $caja) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+                                    <a href="{{ route('cajas.edit', $caja) }}" data-modal data-modal-title="Editar caja" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
                                     <form action="{{ route('cajas.destroy', $caja) }}" method="POST" class="d-inline" onsubmit="return confirm('¿Eliminar caja {{ addslashes($caja->name) }}?')">
                                         @csrf
                                         @method('DELETE')

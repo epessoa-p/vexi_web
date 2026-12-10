@@ -21,7 +21,7 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Categoría</label>
-                        <select name="product_category_id" class="form-select">
+                        <select data-search name="product_category_id" class="form-select">
                             <option value="">—</option>
                             @foreach($categories as $category)
                                 <option value="{{ $category->id }}" @selected((string) old('product_category_id', $p?->product_category_id) === (string) $category->id)>{{ $category->name }}</option>

@@ -14,7 +14,7 @@
             <p class="text-muted mb-0">Apertura, movimientos, arqueo y cierre de cada caja.</p>
         </div>
         @if($can('cajas.create'))
-            <a href="{{ route('cajas.create') }}" class="btn btn-outline-secondary"><i class="bi bi-plus-lg"></i> Nueva caja</a>
+            <a href="{{ route('cajas.create') }}" data-modal class="btn btn-outline-secondary"><i class="bi bi-plus-lg"></i> Nueva caja</a>
         @endif
     </div>
 
@@ -49,7 +49,7 @@
             <div class="col-12">
                 <div class="card border-0 shadow-sm"><div class="card-body text-center text-muted py-5">
                     No hay cajas registradas.
-                    @if($can('cajas.create'))<a href="{{ route('cajas.create') }}">Crea la primera</a>.@endif
+                    @if($can('cajas.create'))<a href="{{ route('cajas.create') }}" data-modal>Crea la primera</a>.@endif
                 </div></div>
             </div>
         @endforelse

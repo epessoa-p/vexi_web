@@ -5,7 +5,7 @@
         <a href="{{ $s ? route('suppliers.show', $s) : route('suppliers.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver</a>
     </div>
 
-    <form action="{{ $action }}" method="POST" class="card border-0 shadow-sm">
+    <form action="{{ $action }}" method="POST" data-modal-form class="card border-0 shadow-sm">
         @csrf
         @if($method !== 'POST') @method($method) @endif
         @if(request('return'))<input type="hidden" name="return" value="{{ request('return') }}">@endif

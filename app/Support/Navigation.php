@@ -110,6 +110,7 @@ final class Navigation
                 ['Roles', 'bi-shield-lock', 'roles.index', ['roles.*'], (bool) $user->is_super_admin],
                 // Las veterinarias crean sus usuarios desde Personal; esta pantalla es del operador.
                 ['Usuarios', 'bi-person-gear', 'users.index', ['users.*'], (bool) $user->is_super_admin],
+                ['Bloqueos de acceso', 'bi-shield-lock', 'login-locks.index', ['login-locks.*'], (bool) $user->is_super_admin],
             ],
         ];
 

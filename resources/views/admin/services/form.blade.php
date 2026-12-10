@@ -12,7 +12,7 @@
         <a href="{{ route('services.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver</a>
     </div>
 
-    <form action="{{ $action }}" method="POST" class="card border-0 shadow-sm">
+    <form action="{{ $action }}" method="POST" data-modal-form class="card border-0 shadow-sm">
         @csrf
         @if($method !== 'POST') @method($method) @endif
         <div class="card-body p-4 row g-3">
@@ -64,7 +64,7 @@
     </form>
 </div>
 
-<script>
+<script data-modal-script>
 (function () {
     const color = document.getElementById('color');
     const custom = document.getElementById('custom-color');

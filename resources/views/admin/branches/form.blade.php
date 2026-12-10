@@ -8,13 +8,13 @@
     </div>
     <div class="card border-0 shadow-sm">
         <div class="card-body p-4">
-            <form action="{{ $action }}" method="POST" class="row g-3">
+            <form action="{{ $action }}" method="POST" data-modal-form class="row g-3">
                 @csrf
                 @if($method !== 'POST') @method($method) @endif
                 @if($companies->count() > 1)
                     <div class="col-md-6">
                         <label class="form-label">Empresa</label>
-                        <select name="company_id" class="form-select">
+                        <select data-search name="company_id" class="form-select">
                             @foreach($companies as $company)
                                 <option value="{{ $company->id }}" {{ (string) old('company_id', $branch?->company_id) === (string) $company->id ? 'selected' : '' }}>{{ $company->name }}</option>
                             @endforeach

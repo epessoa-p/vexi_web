@@ -58,7 +58,7 @@
             <div class="card-body p-4 row g-3">
                 <div class="col-md-4">
                     <label class="form-label">Veterinario solicitante</label>
-                    <select name="requested_by" class="form-select @error('requested_by') is-invalid @enderror">
+                    <select data-search name="requested_by" class="form-select @error('requested_by') is-invalid @enderror">
                         @foreach($professionals as $professional)
                             <option value="{{ $professional->id }}" @selected((string) old('requested_by', auth()->id()) === (string) $professional->id)>{{ $professional->name }}</option>
                         @endforeach

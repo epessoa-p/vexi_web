@@ -35,7 +35,7 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label small text-muted mb-1">Vendedor</label>
-                <select name="user_id" class="form-select">
+                <select data-search name="user_id" class="form-select">
                     <option value="">Todos</option>
                     @foreach($users as $user)
                         <option value="{{ $user->id }}" @selected((string) request('user_id') === (string) $user->id)>{{ $user->name }}</option>

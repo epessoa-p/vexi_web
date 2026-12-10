@@ -28,7 +28,7 @@
                 <div class="row g-3">
                     <div class="col-md-6">
                         <label class="form-label">Servicio</label>
-                        <select name="service_id" id="service-id" class="form-select @error('service_id') is-invalid @enderror">
+                        <select data-search name="service_id" id="service-id" class="form-select @error('service_id') is-invalid @enderror">
                             <option value="">Sin especificar</option>
                             @foreach($services as $service)
                                 <option value="{{ $service->id }}" data-duration="{{ $service->duration_minutes }}" @selected((string) $defaultService === (string) $service->id)>
@@ -39,7 +39,7 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">Profesional</label>
-                        <select name="veterinarian_id" class="form-select @error('veterinarian_id') is-invalid @enderror">
+                        <select data-search name="veterinarian_id" class="form-select @error('veterinarian_id') is-invalid @enderror">
                             <option value="">Sin asignar</option>
                             @foreach($professionals as $professional)
                                 <option value="{{ $professional->id }}" @selected((string) old('veterinarian_id', $appointment?->veterinarian_id) === (string) $professional->id)>

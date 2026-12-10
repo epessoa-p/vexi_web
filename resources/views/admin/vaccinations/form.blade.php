@@ -34,7 +34,7 @@
         <div class="card-body p-4 row g-3">
             <div class="col-md-8">
                 <label class="form-label">Vacuna <span class="text-danger">*</span></label>
-                <select name="vaccine_id" id="vaccine-id" class="form-select @error('vaccine_id') is-invalid @enderror" required>
+                <select data-search name="vaccine_id" id="vaccine-id" class="form-select @error('vaccine_id') is-invalid @enderror" required>
                     <option value="">Seleccionar…</option>
                     @foreach($vaccines as $vaccine)
                         <option value="{{ $vaccine->id }}" @selected((string) $selectedVaccine === (string) $vaccine->id)>{{ $vaccine->name }}</option>
@@ -62,7 +62,7 @@
 
             <div class="col-md-6">
                 <label class="form-label">Veterinario responsable</label>
-                <select name="veterinarian_id" class="form-select @error('veterinarian_id') is-invalid @enderror">
+                <select data-search name="veterinarian_id" class="form-select @error('veterinarian_id') is-invalid @enderror">
                     <option value="">—</option>
                     @foreach($professionals as $professional)
                         <option value="{{ $professional->id }}" @selected((string) old('veterinarian_id', $v?->veterinarian_id ?? auth()->id()) === (string) $professional->id)>{{ $professional->name }}</option>

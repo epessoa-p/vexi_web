@@ -39,7 +39,7 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Veterinario responsable</label>
-                    <select name="veterinarian_id" class="form-select @error('veterinarian_id') is-invalid @enderror">
+                    <select data-search name="veterinarian_id" class="form-select @error('veterinarian_id') is-invalid @enderror">
                         @foreach($professionals as $professional)
                             <option value="{{ $professional->id }}" @selected((string) old('veterinarian_id', $consultation?->veterinarian_id ?? auth()->id()) === (string) $professional->id)>{{ $professional->name }}</option>
                         @endforeach
@@ -55,7 +55,7 @@
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Jaula o espacio</label>
-                    <select name="kennel_id" class="form-select @error('kennel_id') is-invalid @enderror">
+                    <select data-search name="kennel_id" class="form-select @error('kennel_id') is-invalid @enderror">
                         <option value="">Sin asignar</option>
                         @foreach($kennels as $kennel)
                             <option value="{{ $kennel->id }}" @selected((string) old('kennel_id') === (string) $kennel->id)>{{ $kennel->name }}</option>

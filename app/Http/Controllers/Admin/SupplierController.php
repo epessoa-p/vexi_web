@@ -31,6 +31,11 @@ class SupplierController extends Controller
     {
         $supplier = Supplier::create($this->validateSupplier() + ['active' => request()->boolean('active', true)]);
 
+        // Creado desde el modal de otro formulario (compra, gasto): queda elegido allí.
+        if (request()->hasHeader('X-Modal-Pick')) {
+            return response()->json(['id' => $supplier->id, 'label' => $supplier->name], 201);
+        }
+
         // Desde el formulario de compra se vuelve a él con el proveedor elegido.
         if (request('return') === 'purchase') {
             return redirect()->route('purchases.create', ['supplier_id' => $supplier->id])->with('success', 'Proveedor creado.');

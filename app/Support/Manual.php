@@ -41,6 +41,7 @@ final class Manual
                 'Solo ves las opciones que tu cargo tiene permitidas y que el plan de la veterinaria incluye. Si te falta algo, pídeselo al administrador.',
                 'Las horas siempre son las del país de la veterinaria (Bolivia por defecto), aunque tu equipo esté en otra zona.',
                 'Si la suscripción vence, el sistema queda en solo lectura: puedes consultar, pero no registrar.',
+                'Por seguridad, varios intentos fallidos seguidos bloquean la cuenta por un rato. Si te pasa, espera o pide al administrador que la desbloquee.',
             ],
         ],
         'notificaciones' => [
@@ -354,6 +355,7 @@ final class Manual
                 ['Registra a la persona con su cargo y, si va a usar el sistema, dale acceso con su correo.', 'personal.create'],
                 ['Si olvida su contraseña, edita su ficha y escríbele una nueva.', 'personal.edit'],
                 ['Cuando deja de trabajar, edítala y quita **Activo**: ya no podrá entrar.', 'personal.edit'],
+                ['Si su acceso aparece **Bloqueado** por intentos fallidos, toca **Desbloquear** (o ponle una contraseña nueva: también lo desbloquea).', 'personal.edit'],
             ],
             'tips' => ['No hay otra pantalla de usuarios: cada persona entra con el acceso que le da su cargo.'],
         ],
@@ -429,6 +431,15 @@ final class Manual
             'summary' => 'Todos los usuarios de la plataforma.',
             'steps' => ['Busca un usuario, revisa sus veterinarias y su rol, o restablece su acceso.'],
             'tips' => ['Las veterinarias crean a su gente desde **Personal**; esta pantalla es solo del operador.'],
+        ],
+        'login-locks.index' => [
+            'summary' => 'Cuentas y conexiones bloqueadas por intentos fallidos.',
+            'steps' => [
+                'Revisa qué está bloqueado ahora y hasta cuándo: una **Cuenta** (un correo) o una **Conexión** (una IP).',
+                'Si alguien legítimo quedó bloqueado, toca **Desbloquear**.',
+                'Mira los intentos fallidos de las últimas 24 h para detectar a alguien probando contraseñas.',
+            ],
+            'tips' => ['Cada bloqueo repetido dura el doble. Si una conexión se bloquea seguido, puede ser un ataque.'],
         ],
     ];
 

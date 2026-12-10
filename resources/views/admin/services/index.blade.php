@@ -11,7 +11,7 @@
             <p class="text-muted mb-0">Lo que ofrece la veterinaria: precio, duración y color en la agenda.</p>
         </div>
         @if($can('services.create'))
-            <a href="{{ route('services.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nuevo servicio</a>
+            <a href="{{ route('services.create') }}" data-modal class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nuevo servicio</a>
         @endif
     </div>
 
@@ -54,7 +54,7 @@
                                 <td><span class="badge {{ $service->active ? 'bg-success' : 'bg-secondary' }}">{{ $service->active ? 'Activo' : 'Inactivo' }}</span></td>
                                 <td class="text-end pe-3 text-nowrap">
                                     @if($can('services.edit'))
-                                        <a href="{{ route('services.edit', $service) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+                                        <a href="{{ route('services.edit', $service) }}" data-modal data-modal-title="Editar servicio" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
                                     @endif
                                     @if($can('services.delete'))
                                         <form action="{{ route('services.destroy', $service) }}" method="POST" class="d-inline">

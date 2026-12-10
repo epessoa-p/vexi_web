@@ -10,7 +10,7 @@
         <a href="{{ route('vaccines.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver</a>
     </div>
 
-    <form action="{{ $action }}" method="POST" class="card border-0 shadow-sm">
+    <form action="{{ $action }}" method="POST" data-modal-form class="card border-0 shadow-sm">
         @csrf
         @if($method !== 'POST') @method($method) @endif
         <div class="card-body p-4 row g-3">
@@ -43,7 +43,7 @@
             @if($products->isNotEmpty())
                 <div class="col-12">
                     <label class="form-label">Producto del inventario</label>
-                    <select name="product_id" class="form-select @error('product_id') is-invalid @enderror">
+                    <select data-search name="product_id" class="form-select @error('product_id') is-invalid @enderror">
                         <option value="">Sin vincular (no descuenta stock)</option>
                         @foreach($products as $product)
                             <option value="{{ $product->id }}" @selected((string) old('product_id', $vaccine?->product_id) === (string) $product->id)>{{ $product->label }}</option>

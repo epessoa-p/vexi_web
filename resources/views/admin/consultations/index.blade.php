@@ -67,7 +67,7 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label small text-muted mb-1">Profesional</label>
-                <select name="veterinarian_id" class="form-select">
+                <select data-search name="veterinarian_id" class="form-select">
                     <option value="">Todos</option>
                     @foreach($professionals as $professional)
                         <option value="{{ $professional->id }}" @selected((string) request('veterinarian_id') === (string) $professional->id)>{{ $professional->name }}</option>

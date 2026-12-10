@@ -35,7 +35,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::prefix('v1')->group(function () {
-    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:6,1');
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:30,1'); // contra ráfagas; los bloqueos por fallos los maneja LoginGuard
 
     Route::middleware('auth:sanctum')->group(function () {
         // Sin veterinaria obligatoria: la app primero sabe quién es y dónde puede entrar.

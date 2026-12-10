@@ -140,6 +140,12 @@ Route::middleware('auth')->group(function () {
             Route::put('/{role}', [RoleController::class, 'update'])->name('update');
             Route::delete('/{role}', [RoleController::class, 'destroy'])->name('destroy');
         });
+
+        // Bloqueos del inicio de sesión por intentos fallidos (cuentas e IP).
+        Route::prefix('admin/bloqueos')->name('login-locks.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Admin\LoginLockController::class, 'index'])->name('index');
+            Route::delete('/{lock}', [\App\Http\Controllers\Admin\LoginLockController::class, 'destroy'])->name('destroy');
+        });
     });
 
     /*
@@ -181,6 +187,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/{personal}/edit', [PersonalController::class, 'edit'])->middleware('check-permission:personal.edit')->name('edit');
         Route::put('/{personal}', [PersonalController::class, 'update'])->middleware('check-permission:personal.edit')->name('update');
         Route::delete('/{personal}', [PersonalController::class, 'destroy'])->middleware('check-permission:personal.delete')->name('destroy');
+        Route::post('/{personal}/desbloquear', [PersonalController::class, 'unlock'])->middleware('check-permission:personal.edit')->name('unlock');
     });
 
     // Sucursales

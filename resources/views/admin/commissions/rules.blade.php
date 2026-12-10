@@ -95,7 +95,7 @@
                     @if($reopen && $errors->any())<div class="col-12"><div class="alert alert-danger small mb-0">{{ $errors->first() }}</div></div>@endif
                     <div class="col-12">
                         <label class="form-label">A quién</label>
-                        <select name="user_id" class="form-select">
+                        <select data-search name="user_id" class="form-select">
                             <option value="">Todo el equipo</option>
                             @foreach($professionals as $p)
                                 <option value="{{ $p->id }}" @selected((string) $v('user_id') === (string) $p->id)>{{ $p->name }}</option>
@@ -112,7 +112,7 @@
                     </div>
                     <div class="col-12" data-service @if($appliesTo !== 'servicio') hidden @endif>
                         <label class="form-label">Servicio</label>
-                        <select name="service_id" class="form-select">
+                        <select data-search name="service_id" class="form-select">
                             <option value="">Elige…</option>
                             @foreach($services as $service)
                                 <option value="{{ $service->id }}" @selected((string) $v('service_id') === (string) $service->id)>{{ $service->name }}</option>

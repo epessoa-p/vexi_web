@@ -38,7 +38,7 @@
             @if($inventoryProducts->isNotEmpty())
                 <div class="col-12">
                     <label class="form-label">Producto del inventario</label>
-                    <select name="product_id" id="inventory-product" class="form-select @error('product_id') is-invalid @enderror">
+                    <select data-search name="product_id" id="inventory-product" class="form-select @error('product_id') is-invalid @enderror">
                         <option value="">No descontar del inventario</option>
                         @foreach($inventoryProducts as $item)
                             <option value="{{ $item->id }}" data-label="{{ $item->label }}" @selected((string) old('product_id', $d?->product_id) === (string) $item->id)>{{ $item->label }}</option>
@@ -74,7 +74,7 @@
             </div>
             <div class="col-md-6">
                 <label class="form-label">Responsable</label>
-                <select name="veterinarian_id" class="form-select @error('veterinarian_id') is-invalid @enderror">
+                <select data-search name="veterinarian_id" class="form-select @error('veterinarian_id') is-invalid @enderror">
                     <option value="">—</option>
                     @foreach($professionals as $professional)
                         <option value="{{ $professional->id }}" @selected((string) old('veterinarian_id', $d?->veterinarian_id ?? auth()->id()) === (string) $professional->id)>{{ $professional->name }}</option>

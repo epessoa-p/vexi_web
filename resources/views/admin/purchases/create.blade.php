@@ -20,14 +20,14 @@
             <div class="card-body row g-3">
                 <div class="col-md-4">
                     <label class="form-label">Proveedor <span class="text-danger">*</span></label>
-                    <select name="supplier_id" class="form-select @error('supplier_id') is-invalid @enderror" required>
+                    <select data-search name="supplier_id" class="form-select @error('supplier_id') is-invalid @enderror" required>
                         <option value="">Seleccionar…</option>
                         @foreach($suppliers as $supplier)
                             <option value="{{ $supplier->id }}" @selected((string) old('supplier_id', request('supplier_id')) === (string) $supplier->id)>{{ $supplier->name }}</option>
                         @endforeach
                     </select>
                     @if(auth()->user()->hasPermissionInCompany('suppliers.create', $tenantCompany))
-                        <div class="form-text"><a href="{{ route('suppliers.create', ['return' => 'purchase']) }}">+ Nuevo proveedor</a></div>
+                        <div class="form-text"><a href="{{ route('suppliers.create', ['return' => 'purchase']) }}" data-modal data-modal-pick="select[name='supplier_id']">+ Nuevo proveedor</a></div>
                     @endif
                 </div>
                 <div class="col-md-2">

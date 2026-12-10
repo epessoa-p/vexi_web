@@ -11,7 +11,7 @@
             <p class="text-muted mb-0">Vacunas que aplica la veterinaria y su protocolo recomendado.</p>
         </div>
         @if($can('vaccines.create'))
-            <a href="{{ route('vaccines.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nueva vacuna</a>
+            <a href="{{ route('vaccines.create') }}" data-modal class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nueva vacuna</a>
         @endif
     </div>
 
@@ -42,7 +42,7 @@
                                 <td><span class="badge {{ $vaccine->active ? 'bg-success' : 'bg-secondary' }}">{{ $vaccine->active ? 'Activa' : 'Inactiva' }}</span></td>
                                 <td class="text-end pe-3 text-nowrap">
                                     @if($can('vaccines.edit'))
-                                        <a href="{{ route('vaccines.edit', $vaccine) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+                                        <a href="{{ route('vaccines.edit', $vaccine) }}" data-modal data-modal-title="Editar vacuna" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
                                     @endif
                                     @if($can('vaccines.delete'))
                                         <form action="{{ route('vaccines.destroy', $vaccine) }}" method="POST" class="d-inline">

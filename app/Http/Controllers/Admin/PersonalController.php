@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Cargo;
 use App\Models\Company;
+use App\Models\LoginLock;
 use App\Models\Personal;
 use App\Models\User;
+use App\Support\LoginGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -27,7 +29,12 @@ class PersonalController extends Controller
 
         $personals = $query->paginate(15);
 
-        return view('admin.personal.index', compact('personals'));
+        // Accesos bloqueados ahora mismo por intentos fallidos.
+        $lockedEmails = LoginLock::active()->where('type', LoginLock::ACCOUNT)
+            ->whereIn('key', $personals->pluck('user.email')->filter()->map(fn ($e) => LoginGuard::normalize($e)))
+            ->pluck('key')->all();
+
+        return view('admin.personal.index', compact('personals', 'lockedEmails'));
     }
 
     public function create()
@@ -189,6 +196,8 @@ class PersonalController extends Controller
 
                 if (!empty($validated['password'])) {
                     $userData['password'] = Hash::make($validated['password']);
+                    // Contraseña nueva puesta por el administrador: la cuenta queda desbloqueada.
+                    LoginGuard::unlock(LoginLock::ACCOUNT, (string) $user->email);
                 }
 
                 $user->update($userData);
@@ -221,6 +230,17 @@ class PersonalController extends Controller
             Log::error('Error al actualizar personal', ['personal_id' => $personal->id, 'message' => $exception->getMessage()]);
             return back()->withInput()->withErrors(['error' => 'No fue posible actualizar el personal.']);
         }
+    }
+
+    /** Quita el bloqueo por intentos fallidos del acceso de esta persona. */
+    public function unlock(Personal $personal)
+    {
+        $this->authorizePersonal($personal);
+        abort_unless($personal->user, 404);
+
+        LoginGuard::unlock(LoginLock::ACCOUNT, (string) $personal->user->email);
+
+        return back()->with('success', "Se desbloqueó el acceso de {$personal->full_name}: ya puede volver a iniciar sesión.");
     }
 
     public function destroy(Personal $personal)

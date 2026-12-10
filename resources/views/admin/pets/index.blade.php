@@ -23,7 +23,7 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label small text-muted mb-1">Especie</label>
-                <select name="species_id" class="form-select">
+                <select data-search name="species_id" class="form-select">
                     <option value="">Todas</option>
                     @foreach($species as $item)
                         <option value="{{ $item->id }}" @selected((string) request('species_id') === (string) $item->id)>{{ $item->name }}</option>

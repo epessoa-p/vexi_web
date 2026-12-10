@@ -1,0 +1,38 @@
+// Selects con buscador (Tom Select, resources/js/searchable-select.js) y
+// formularios que se abren en un modal (resources/js/modal-forms.js).
+
+// El desplegable por encima de tarjetas y de la topbar fija.
+.ts-dropdown {
+    z-index: 1060;
+}
+
+// El buscador dentro del desplegable, como en select2.
+.ts-dropdown .dropdown-input-wrap {
+    padding: 0.4rem;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.ts-wrapper.form-select-sm .ts-control {
+    min-height: calc(1.5em + 0.5rem + 2px);
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+    font-size: 0.875rem;
+}
+
+// Con error de validación, el borde rojo también en el control visible.
+.ts-wrapper.is-invalid .ts-control {
+    border-color: var(--bs-form-invalid-border-color);
+}
+
+// En el modal, el formulario no necesita su tarjeta ni sus márgenes de página.
+.modal-form {
+    .card {
+        border: 0 !important;
+        box-shadow: none !important;
+        margin-bottom: 0.5rem !important;
+    }
+
+    .card-body {
+        padding: 0 !important;
+    }
+}

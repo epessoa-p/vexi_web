@@ -7,8 +7,10 @@
 
 @import 'bootstrap/scss/bootstrap';
 @import 'bootstrap-icons/font/bootstrap-icons.css';
+@import 'tom-select/dist/css/tom-select.bootstrap5.css';
 
 // Estilos que antes vivían en bloques <style> dentro de los layouts Blade.
 @import 'layout-base';   // layouts/base.blade.php
 @import 'app-shell';     // layouts/app.blade.php  (sidebar, topbar, .app-link)
 @import 'auth';          // layouts/auth.blade.php (login, selección de empresa)
+@import 'forms';         // selects con buscador y formularios en modal

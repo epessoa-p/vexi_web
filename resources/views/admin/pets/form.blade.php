@@ -49,7 +49,7 @@
 
                         <div class="col-md-6">
                             <label class="form-label">Especie <span class="text-danger">*</span></label>
-                            <select name="species_id" id="species-id" class="form-select @error('species_id') is-invalid @enderror" required>
+                            <select data-search name="species_id" id="species-id" class="form-select @error('species_id') is-invalid @enderror" required>
                                 <option value="">Seleccionar…</option>
                                 @foreach($species as $item)
                                     <option value="{{ $item->id }}" @selected((string) $selectedSpecies === (string) $item->id)>{{ $item->name }}</option>

@@ -117,4 +117,23 @@ return [
 
     'expiry_alert_days' => 60,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Seguridad del inicio de sesión (App\Support\LoginGuard)
+    |--------------------------------------------------------------------------
+    |
+    | Intentos fallidos permitidos antes de bloquear una cuenta (por correo) o
+    | una conexión (por IP), en una ventana de `window_minutes`. Cada bloqueo
+    | repetido dentro de 24 h dura el doble, hasta `max_lock_minutes`. La IP
+    | tolera más fallos: en una veterinaria varias personas comparten la misma.
+    |
+    */
+
+    'login' => [
+        'account' => ['max_attempts' => (int) env('VEXI_LOGIN_ACCOUNT_ATTEMPTS', 5), 'lock_minutes' => 15],
+        'ip' => ['max_attempts' => (int) env('VEXI_LOGIN_IP_ATTEMPTS', 20), 'lock_minutes' => 15],
+        'window_minutes' => 15,
+        'max_lock_minutes' => 24 * 60,
+    ],
+
 ];

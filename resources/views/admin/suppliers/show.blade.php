@@ -21,7 +21,7 @@
                 <a href="{{ route('purchases.create', ['supplier_id' => $supplier->id]) }}" class="btn btn-success"><i class="bi bi-bag-plus"></i> Nueva compra</a>
             @endif
             @if($can('suppliers.edit'))
-                <a href="{{ route('suppliers.edit', $supplier) }}" class="btn btn-outline-primary"><i class="bi bi-pencil"></i></a>
+                <a href="{{ route('suppliers.edit', $supplier) }}" data-modal data-modal-title="Editar proveedor" class="btn btn-outline-primary"><i class="bi bi-pencil"></i></a>
             @endif
             @if($can('suppliers.delete'))
                 <form action="{{ route('suppliers.destroy', $supplier) }}" method="POST" class="m-0" onsubmit="return confirm('¿Eliminar el proveedor? Sus compras se conservan.')">
